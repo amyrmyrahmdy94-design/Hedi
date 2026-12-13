@@ -27,7 +27,8 @@ data class UserSettings(
     val priceAlertsEnabled: Boolean = true,
     val selectedCity: String = "تهران",
     val authorizedPriceProviderUrl: String = "",
-    val cashOffsetToman: Long = 0L
+    val cashOffsetToman: Long = 0L,
+    val hasCompletedInitialBalanceOnboarding: Boolean = false
 )
 
 class PreferencesRepository(private val context: Context) {
@@ -46,6 +47,7 @@ class PreferencesRepository(private val context: Context) {
         val SELECTED_CITY = stringPreferencesKey("selected_city")
         val PRICE_PROVIDER_URL = stringPreferencesKey("price_provider_url")
         val CASH_OFFSET_TOMAN = longPreferencesKey("cash_offset_toman")
+        val INITIAL_BALANCE_ONBOARDING_DONE = booleanPreferencesKey("initial_balance_onboarding_done")
     }
 
     val settingsFlow: Flow<UserSettings> = context.pildarDataStore.data.map { prefs ->
@@ -62,7 +64,8 @@ class PreferencesRepository(private val context: Context) {
             priceAlertsEnabled = prefs[Keys.PRICE_ALERTS] ?: true,
             selectedCity = prefs[Keys.SELECTED_CITY] ?: "تهران",
             authorizedPriceProviderUrl = prefs[Keys.PRICE_PROVIDER_URL] ?: "",
-            cashOffsetToman = prefs[Keys.CASH_OFFSET_TOMAN] ?: 0L
+            cashOffsetToman = prefs[Keys.CASH_OFFSET_TOMAN] ?: 0L,
+            hasCompletedInitialBalanceOnboarding = prefs[Keys.INITIAL_BALANCE_ONBOARDING_DONE] ?: false
         )
     }
 
@@ -116,6 +119,10 @@ class PreferencesRepository(private val context: Context) {
 
     suspend fun setCashOffsetToman(offsetToman: Long) {
         context.pildarDataStore.edit { it[Keys.CASH_OFFSET_TOMAN] = offsetToman }
+    }
+
+    suspend fun setInitialBalanceOnboardingDone(done: Boolean) {
+        context.pildarDataStore.edit { it[Keys.INITIAL_BALANCE_ONBOARDING_DONE] = done }
     }
 
     suspend fun resetDefaults() {

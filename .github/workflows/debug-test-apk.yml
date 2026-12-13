@@ -1,0 +1,91 @@
+name: Build Debug Test APK (Test Only - Not for Store)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: debug-test-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-debug-test-apk:
+    name: Run Tests & Build Debug Test APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Accept Android SDK licenses
+        shell: bash
+        run: |
+          set -euo pipefail
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager "platform-tools" "build-tools;36.0.0" >/dev/null || true
+          sdkmanager "platforms;android-36.1" >/dev/null || sdkmanager "platforms;android-36" >/dev/null || true
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Ensure debug keystore & gradlew permissions
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x ./gradlew
+          if [ ! -f debug.keystore ]; then
+            if [ -f debug.keystore.base64 ]; then
+              tr -d '\r\n ' < debug.keystore.base64 | base64 --decode > debug.keystore
+            else
+              keytool -genkeypair -v \
+                -keystore debug.keystore \
+                -storepass android \
+                -alias androiddebugkey \
+                -keypass android \
+                -keyalg RSA -keysize 2048 -validity 10000 \
+                -dname "CN=Android Debug,O=Android,C=US"
+            fi
+          fi
+
+      - name: Run unit tests
+        shell: bash
+        run: ./gradlew :app:testDebugUnitTest --no-daemon
+
+      - name: Build Debug APK (for local device testing only)
+        shell: bash
+        run: ./gradlew :app:assembleDebug --no-daemon
+
+      - name: Locate Debug APK
+        id: find_debug_apk
+        shell: bash
+        run: |
+          set -euo pipefail
+          DEBUG_APK="$(find app/build/outputs/apk/debug -maxdepth 1 -type f -name '*.apk' | sort | head -n 1)"
+          if [ -z "$DEBUG_APK" ]; then
+            echo "::error::Debug APK not found under app/build/outputs/apk/debug"
+            exit 1
+          fi
+          STAGE_DIR="${RUNNER_TEMP}/debug-artifact"
+          mkdir -p "$STAGE_DIR"
+          cp "$DEBUG_APK" "$STAGE_DIR/$(basename "$DEBUG_APK")"
+          echo "artifact_dir=${STAGE_DIR}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload Debug Test APK (NOT for Cafe Bazaar release)
+        uses: actions/upload-artifact@v4
+        with:
+          name: HediBank-debug-test-only-apk
+          path: ${{ steps.find_debug_apk.outputs.artifact_dir }}/*.apk
+          retention-days: 7
+          if-no-files-found: error

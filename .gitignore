@@ -10,10 +10,27 @@
 /.idea/assetWizardSettings.xml
 .DS_Store
 /build
+/app/build
 /captures
 .externalNativeBuild
 .cxx
 local.properties
 .env
+.env.local
+.env.*.local
 debug.keystore
 .android-preview/
+
+# Release signing keys & secrets (NEVER commit to Git)
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.bks
+*.pem
+*.pk8
+key.properties
+signing.properties
+keystore.properties
+release-keystore*
+my-upload-key*

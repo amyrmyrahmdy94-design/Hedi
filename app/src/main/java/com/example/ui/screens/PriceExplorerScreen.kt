@@ -76,7 +76,9 @@ import com.example.data.local.TrackedProductEntity
 import com.example.data.model.IranianCities
 import com.example.data.model.PriceReliability
 import com.example.data.model.ProductCategory
+import com.example.ui.components.BlendedCatPawBadge
 import com.example.ui.components.EmptyStateBox
+import com.example.ui.components.HediBrandPageHeader
 import com.example.ui.components.PildarCard
 import com.example.ui.theme.LocalPildarColors
 import com.example.viewmodel.PildarUiState
@@ -144,56 +146,47 @@ fun PriceExplorerScreen(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // Top Header with Back & City Picker
+        // Unified Hedi Bank Top Brand Header with Back & City Picker
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                    IconButton(onClick = onBack, modifier = Modifier.testTag("price_explorer_back")) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "بازگشت")
-                    }
-                    Text(
-                        text = "با پولم چی می‌تونم بخرم؟",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-
-                Box {
-                    OutlinedButton(
-                        onClick = { cityMenuExpanded = true },
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                        modifier = Modifier.testTag("city_selector_button")
-                    ) {
-                        Icon(Icons.Rounded.LocationCity, contentDescription = "شهر", modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(settings.selectedCity, style = MaterialTheme.typography.labelMedium)
-                    }
-                    DropdownMenu(
-                        expanded = cityMenuExpanded,
-                        onDismissRequest = { cityMenuExpanded = false }
-                    ) {
-                        IranianCities.all.forEach { city ->
-                            DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        city,
-                                        fontWeight = if (city == settings.selectedCity) FontWeight.Bold else FontWeight.Normal,
-                                        color = if (city == settings.selectedCity) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                                    )
-                                },
-                                onClick = {
-                                    onSelectCity(city)
-                                    cityMenuExpanded = false
-                                }
-                            )
+            HediBrandPageHeader(
+                title = "با پولم چی بخرم؟",
+                subtitle = "کاوشگر قیمت کالا و سبد خرید هوشمند",
+                onBack = onBack,
+                badgeContent = { BlendedCatPawBadge(size = 42.dp, showCatEars = true) },
+                trailingContent = {
+                    Box {
+                        OutlinedButton(
+                            onClick = { cityMenuExpanded = true },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                            modifier = Modifier.testTag("city_selector_button")
+                        ) {
+                            Icon(Icons.Rounded.LocationCity, contentDescription = "شهر", modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(settings.selectedCity, style = MaterialTheme.typography.labelMedium)
+                        }
+                        DropdownMenu(
+                            expanded = cityMenuExpanded,
+                            onDismissRequest = { cityMenuExpanded = false }
+                        ) {
+                            IranianCities.all.forEach { city ->
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            city,
+                                            fontWeight = if (city == settings.selectedCity) FontWeight.Bold else FontWeight.Normal,
+                                            color = if (city == settings.selectedCity) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                        )
+                                    },
+                                    onClick = {
+                                        onSelectCity(city)
+                                        cityMenuExpanded = false
+                                    }
+                                )
+                            }
                         }
                     }
                 }
-            }
+            )
         }
 
         // Visual Banner with Current Balance

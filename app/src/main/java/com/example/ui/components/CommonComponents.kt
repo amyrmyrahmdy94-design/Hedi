@@ -71,12 +71,15 @@ fun PildarCard(
     content: @Composable () -> Unit
 ) {
     val isDark = LocalPildarColors.current.isDark
-    val sheenTop = if (isDark) Color(0x14FFE2C8) else Color(0x55FFFFFF)
-    val sheenBottom = if (isDark) Color(0x00000000) else Color(0x12D9B89C)
+    val sheenTop = if (isDark) Color(0x18FFE2C8) else Color(0x99FFFFFF)
+    val sheenMid = if (isDark) Color(0x06000000) else Color(0x0CFAD5B8)
+    val sheenBottom = if (isDark) Color(0x0A000000) else Color(0x1CE3B997)
+    val rimHighlight = if (isDark) Color(0xFFFFD4B0) else MaterialTheme.colorScheme.primary
     val borderBrush = Brush.linearGradient(
         colors = listOf(
-            borderColor.copy(alpha = if (isDark) 0.95f else 0.9f),
-            borderColor.copy(alpha = if (isDark) 0.42f else 0.55f)
+            rimHighlight.copy(alpha = if (isDark) 0.42f else 0.45f),
+            borderColor.copy(alpha = if (isDark) 0.85f else 0.92f),
+            MaterialTheme.colorScheme.tertiary.copy(alpha = if (isDark) 0.34f else 0.38f)
         )
     )
 
@@ -84,13 +87,13 @@ fun PildarCard(
         modifier = if (onClick != null) modifier.clip(RoundedCornerShape(24.dp)).clickable(onClick = onClick) else modifier,
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = containerColor),
-        border = BorderStroke(1.dp, borderBrush),
-        elevation = CardDefaults.cardElevation(defaultElevation = if (isDark) 4.dp else 2.dp)
+        border = BorderStroke(if (isDark) 1.15.dp else 1.25.dp, borderBrush),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (isDark) 4.dp else 3.dp)
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(Brush.verticalGradient(colors = listOf(sheenTop, sheenBottom)))
+                .background(Brush.verticalGradient(colors = listOf(sheenTop, sheenMid, sheenBottom)))
         ) {
             content()
         }

@@ -1,0 +1,226 @@
+name: Build Signed Release APK (Cafe Bazaar)
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_unit_tests:
+        description: "اجرای تست‌های واحد قبل از ساخت نسخه Release"
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-apk-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-signed-release-apk:
+    name: Build & Verify Signed Release APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Validate signing secrets & keystore before build
+        id: validate_signing
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+
+          missing=()
+          [ -z "${ANDROID_KEYSTORE_BASE64:-}" ] && missing+=("ANDROID_KEYSTORE_BASE64")
+          [ -z "${ANDROID_KEYSTORE_PASSWORD:-}" ] && missing+=("ANDROID_KEYSTORE_PASSWORD")
+          [ -z "${ANDROID_KEY_ALIAS:-}" ] && missing+=("ANDROID_KEY_ALIAS")
+          [ -z "${ANDROID_KEY_PASSWORD:-}" ] && missing+=("ANDROID_KEY_PASSWORD")
+
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "::error::Missing required GitHub Actions secrets: ${missing[*]}"
+            echo "Please configure all 4 secrets under: Settings > Secrets and variables > Actions > New repository secret"
+            echo "Required names: ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD"
+            exit 1
+          fi
+
+          KEYSTORE_FILE="${RUNNER_TEMP}/release-keystore.jks"
+          VERIFY_P12="${RUNNER_TEMP}/verify-keypass-check.p12"
+          rm -f "$KEYSTORE_FILE" "$VERIFY_P12"
+
+          # Decode Base64 cleanly (strip any accidental whitespace/newlines without printing secret content)
+          if ! printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 --decode > "$KEYSTORE_FILE" 2>/dev/null; then
+            echo "::error::ANDROID_KEYSTORE_BASE64 could not be decoded as valid Base64. Re-encode your keystore file without extra text."
+            exit 1
+          fi
+
+          if [ ! -s "$KEYSTORE_FILE" ]; then
+            echo "::error::Decoded keystore file is empty. Check ANDROID_KEYSTORE_BASE64."
+            exit 1
+          fi
+          chmod 600 "$KEYSTORE_FILE"
+
+          # Verify keystore password and alias existence (suppress all sensitive output)
+          if ! keytool -list -keystore "$KEYSTORE_FILE" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" >/dev/null 2>&1; then
+            echo "::error::Unable to open keystore or find alias specified in ANDROID_KEY_ALIAS. Verify ANDROID_KEYSTORE_PASSWORD and ANDROID_KEY_ALIAS."
+            exit 1
+          fi
+
+          # Verify private key password cryptographically without printing any secret
+          if ! keytool -importkeystore \
+            -srckeystore "$KEYSTORE_FILE" \
+            -srcstorepass "$ANDROID_KEYSTORE_PASSWORD" \
+            -srcalias "$ANDROID_KEY_ALIAS" \
+            -srckeypass "$ANDROID_KEY_PASSWORD" \
+            -destkeystore "$VERIFY_P12" \
+            -deststoretype PKCS12 \
+            -deststorepass "$ANDROID_KEYSTORE_PASSWORD" \
+            -noprompt >/dev/null 2>&1; then
+            rm -f "$VERIFY_P12"
+            echo "::error::ANDROID_KEY_PASSWORD could not unlock the key entry for ANDROID_KEY_ALIAS. Verify ANDROID_KEY_PASSWORD."
+            exit 1
+          fi
+          rm -f "$VERIFY_P12"
+
+          # app/build.gradle.kts expects keyAlias = "upload".
+          # If the user's existing keystore uses a different alias, normalize the alias ONLY in the temporary CI copy
+          # (preserves the exact same private key & X.509 certificate fingerprint).
+          if [ "$ANDROID_KEY_ALIAS" != "upload" ]; then
+            keytool -changealias \
+              -keystore "$KEYSTORE_FILE" \
+              -storepass "$ANDROID_KEYSTORE_PASSWORD" \
+              -alias "$ANDROID_KEY_ALIAS" \
+              -destalias "upload" \
+              -keypass "$ANDROID_KEY_PASSWORD" >/dev/null 2>&1
+            echo "Alias normalized on temporary CI keystore copy to match Gradle release signingConfig."
+          fi
+
+          echo "keystore_path=${KEYSTORE_FILE}" >> "$GITHUB_OUTPUT"
+          echo "All 4 signing secrets, keystore integrity, alias, and key password verified successfully."
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Accept Android SDK licenses & ensure build-tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager "platform-tools" "build-tools;36.0.0" >/dev/null || true
+          sdkmanager "platforms;android-36.1" >/dev/null || sdkmanager "platforms;android-36" >/dev/null || true
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Ensure gradlew is executable
+        shell: bash
+        run: chmod +x ./gradlew
+
+      - name: Run unit tests (optional)
+        if: ${{ inputs.run_unit_tests }}
+        shell: bash
+        run: ./gradlew :app:testDebugUnitTest --no-daemon
+
+      - name: Build Signed Release APK
+        shell: bash
+        env:
+          KEYSTORE_PATH: ${{ steps.validate_signing.outputs.keystore_path }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: ./gradlew :app:assembleRelease --no-daemon
+
+      - name: Discover Release APK & verify signature with apksigner
+        id: verify_apk
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          APK_DIR="app/build/outputs/apk/release"
+          if [ ! -d "$APK_DIR" ]; then
+            echo "::error::Release APK output directory not found: $APK_DIR"
+            exit 1
+          fi
+
+          echo "Files in $APK_DIR:"
+          ls -la "$APK_DIR"
+
+          # Discover actual signed APK(s), strictly excluding any *-unsigned.apk
+          mapfile -t SIGNED_APKS < <(find "$APK_DIR" -maxdepth 1 -type f -name "*.apk" ! -name "*-unsigned.apk" | sort)
+
+          if [ "${#SIGNED_APKS[@]}" -eq 0 ]; then
+            echo "::error::No signed Release APK found in $APK_DIR (unsigned APKs are rejected for release)."
+            exit 1
+          fi
+
+          RELEASE_APK="${SIGNED_APKS[0]}"
+          APK_FILENAME="$(basename "$RELEASE_APK")"
+          echo "Discovered signed Release APK: $RELEASE_APK"
+
+          APKSIGNER="$(find "${ANDROID_SDK_ROOT:-$ANDROID_HOME}/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
+          if [ -z "$APKSIGNER" ] || [ ! -x "$APKSIGNER" ]; then
+            echo "::error::apksigner binary not found in Android SDK build-tools."
+            exit 1
+          fi
+
+          VERIFY_OUTPUT="$("$APKSIGNER" verify --verbose --print-certs "$RELEASE_APK")"
+          echo "$VERIFY_OUTPUT"
+
+          AAPT2="$(find "${ANDROID_SDK_ROOT:-$ANDROID_HOME}/build-tools" -name aapt2 -type f | sort -V | tail -n 1 || true)"
+          BADGING_LINE=""
+          if [ -n "$AAPT2" ] && [ -x "$AAPT2" ]; then
+            BADGING_LINE="$("$AAPT2" dump badging "$RELEASE_APK" | head -n 1 || true)"
+          fi
+
+          APK_SHA256="$(sha256sum "$RELEASE_APK" | awk '{print $1}')"
+          APK_SIZE="$(du -h "$RELEASE_APK" | awk '{print $1}')"
+
+          # Stage ONLY the verified signed APK into an isolated artifact folder (no keystores, no metadata secrets)
+          STAGE_DIR="${RUNNER_TEMP}/release-artifact"
+          rm -rf "$STAGE_DIR"
+          mkdir -p "$STAGE_DIR"
+          cp "$RELEASE_APK" "$STAGE_DIR/$APK_FILENAME"
+
+          echo "artifact_dir=${STAGE_DIR}" >> "$GITHUB_OUTPUT"
+          echo "apk_filename=${APK_FILENAME}" >> "$GITHUB_OUTPUT"
+
+          {
+            echo "## Hedi Bank Signed Release APK Summary"
+            echo ""
+            echo "- **APK File:** \`${APK_FILENAME}\`"
+            echo "- **Size:** \`${APK_SIZE}\`"
+            echo "- **SHA-256:** \`${APK_SHA256}\`"
+            if [ -n "$BADGING_LINE" ]; then
+              echo "- **Package Info:** \`${BADGING_LINE}\`"
+            fi
+            echo ""
+            echo "### apksigner Verification Output"
+            echo '```text'
+            echo "$VERIFY_OUTPUT"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload verified Signed Release APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: HediBank-release-apk
+          path: ${{ steps.verify_apk.outputs.artifact_dir }}/*.apk
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Clean up temporary keystore files
+        if: always()
+        shell: bash
+        run: |
+          rm -f "${RUNNER_TEMP}/release-keystore.jks" "${RUNNER_TEMP}/verify-keypass-check.p12"

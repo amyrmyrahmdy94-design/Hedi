@@ -58,6 +58,8 @@ import androidx.compose.ui.unit.dp
 import com.example.core.NotificationHelper
 import com.example.data.model.AppThemeMode
 import com.example.data.model.IranianCities
+import com.example.ui.components.BlendedCatPawBadge
+import com.example.ui.components.HediBrandPageHeader
 import com.example.ui.components.PildarCard
 import com.example.viewmodel.PildarUiState
 import kotlinx.coroutines.Dispatchers
@@ -177,10 +179,10 @@ fun SettingsScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
-            Text(
-                text = "تنظیمات Hedi Bank",
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold
+            HediBrandPageHeader(
+                title = "تنظیمات Hedi Bank",
+                subtitle = "شخصی‌سازی ظاهر، واحد پول و پشتیبان‌گیری",
+                badgeContent = { BlendedCatPawBadge(size = 44.dp, showCatEars = true) }
             )
             if (localFeedback != null) {
                 Spacer(modifier = Modifier.height(6.dp))

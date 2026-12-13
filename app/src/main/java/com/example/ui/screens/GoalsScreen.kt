@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,7 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -24,9 +24,7 @@ import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.NotificationsActive
-import androidx.compose.material.icons.rounded.Savings
 import androidx.compose.material.icons.rounded.ShoppingBag
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -49,6 +47,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -59,9 +59,15 @@ import com.example.core.PersianCalendar
 import com.example.core.PersianFormatters
 import com.example.data.local.FinancialGoalEntity
 import com.example.ui.components.BeautifulButterflyIcon
-import com.example.ui.components.EmptyStateBox
+import com.example.ui.components.BlendedCatPawVectorIcon
+import com.example.ui.components.CatPawWithPencilBadge
+import com.example.ui.components.CatPawWithPencilIcon
+import com.example.ui.components.CatPiggyBankWithButterflyCoin
+import com.example.ui.components.HediBrandPageHeader
 import com.example.ui.components.JalaliDatePickerDialog
 import com.example.ui.components.PildarCard
+import com.example.ui.components.SoftButterflyWatermark
+import com.example.ui.theme.FeaturedCopperBorderDark
 import com.example.ui.theme.LocalPildarColors
 import com.example.viewmodel.PildarUiState
 
@@ -109,63 +115,108 @@ fun GoalsScreen(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 88.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            // Unified Hedi Bank Top Brand Header with Cat Paw holding a Pencil!
             item {
-                Text(
-                    text = "اهداف مالی و پس‌انداز",
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold
+                HediBrandPageHeader(
+                    title = "اهداف مالی و پس‌انداز",
+                    subtitle = "برنامه‌ریزی رویاها با قلک گربه‌ای Hedi Bank",
+                    badgeContent = { CatPawWithPencilBadge(size = 46.dp) }
                 )
             }
 
-            // Summary Header Card
+            // Custom Cat-Shaped Piggy Bank + Little Butterfly Dropping a Golden Coin Hero Card
             item {
-                PildarCard(
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f),
-                    borderColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.3f),
-                    modifier = Modifier.fillMaxWidth()
+                val isDark = LocalPildarColors.current.isDark
+                val heroBrush = if (isDark) {
+                    Brush.linearGradient(
+                        colors = listOf(Color(0xFF472318), Color(0xFF2B1C29), Color(0xFF172C2A))
+                    )
+                } else {
+                    Brush.linearGradient(
+                        colors = listOf(Color(0xFFFFE5D0), Color(0xFFF6DCF0), Color(0xFFD9F3ED))
+                    )
+                }
+                val titleColor = if (isDark) Color(0xFFFFF4EA) else Color(0xFF2B170E)
+                val subColor = if (isDark) Color(0xFFDCC3B2) else Color(0xFF6B4C3D)
+
+                Surface(
+                    shape = RoundedCornerShape(26.dp),
+                    color = Color.Transparent,
+                    border = BorderStroke(
+                        1.3.dp,
+                        if (isDark) FeaturedCopperBorderDark else MaterialTheme.colorScheme.primary.copy(alpha = 0.52f)
+                    ),
+                    shadowElevation = if (isDark) 6.dp else 4.dp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(26.dp))
+                        .background(heroBrush)
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        SoftButterflyWatermark(
+                            size = 36.dp,
+                            tint = MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.14f else 0.12f),
+                            rotationDeg = -20f,
                             modifier = Modifier
-                                .size(48.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.secondary),
-                            contentAlignment = Alignment.Center
+                                .align(Alignment.TopEnd)
+                                .padding(end = 14.dp, top = 10.dp)
+                        )
+                        BlendedCatPawVectorIcon(
+                            size = 18.dp,
+                            tint = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.22f),
+                            rotationDeg = 15f,
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .padding(end = 14.dp, bottom = 10.dp)
+                        )
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Savings,
-                                contentDescription = "مجموع پس‌انداز اهداف",
-                                tint = MaterialTheme.colorScheme.onSecondary,
-                                modifier = Modifier.size(26.dp)
+                            // Animated Cat Piggy Bank with Butterfly dropping a golden coin into its slot!
+                            CatPiggyBankWithButterflyCoin(
+                                width = 104.dp,
+                                height = 100.dp
                             )
-                        }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "مجموع پس‌انداز در اهداف",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f)
-                            )
-                            Text(
-                                text = PersianFormatters.formatCurrency(
-                                    totalSaved,
-                                    showRial = settings.showRialInsteadOfToman,
-                                    hideAmount = settings.hideBalances,
-                                    usePersianDigits = settings.usePersianDigits
-                                ),
-                                style = MaterialTheme.typography.titleLarge,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer
-                            )
-                            Text(
-                                text = "${PersianFormatters.formatDigits(state.goals.size.toString(), settings.usePersianDigits)} هدف کل • ${PersianFormatters.formatDigits(completedCount.toString(), settings.usePersianDigits)} تکمیل‌شده",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.secondary
-                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    text = "قلک گربه‌ای پس‌انداز",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = subColor,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    text = PersianFormatters.formatCurrency(
+                                        totalSaved,
+                                        showRial = settings.showRialInsteadOfToman,
+                                        hideAmount = settings.hideBalances,
+                                        usePersianDigits = settings.usePersianDigits
+                                    ),
+                                    style = MaterialTheme.typography.headlineSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = titleColor
+                                )
+                                Surface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = MaterialTheme.colorScheme.secondary.copy(alpha = if (isDark) 0.22f else 0.16f),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.4f))
+                                ) {
+                                    Text(
+                                        text = "${PersianFormatters.formatDigits(state.goals.size.toString(), settings.usePersianDigits)} هدف • ${PersianFormatters.formatDigits(completedCount.toString(), settings.usePersianDigits)} تکمیل‌شده",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.secondary,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -203,17 +254,38 @@ fun GoalsScreen(
 
             if (state.goalAnalytics.isEmpty()) {
                 item {
-                    PildarCard(modifier = Modifier.fillMaxWidth()) {
-                        EmptyStateBox(
-                            title = "هنوز هدف مالی تعریف نکرده‌اید",
-                            subtitle = "مثلاً خرید گوشی جدید، سفر، صندوق اضطراری یا پس‌انداز طلا را اضافه کنید تا پیشرفتتان را لحظه‌به‌لحظه ببینید.",
-                            icon = Icons.Rounded.Flag,
-                            actionLabel = "ایجاد اولین هدف مالی",
-                            onActionClick = {
-                                editingGoal = null
-                                showCreateOrEditDialog = true
+                    PildarCard(
+                        borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.42f),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp, vertical = 26.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            CatPawWithPencilBadge(size = 66.dp)
+                            Text(
+                                text = "هنوز هدف مالی تعریف نکرده‌اید",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "مثلاً خرید گوشی جدید، سفر، صندوق اضطراری یا پس‌انداز طلا را بنویسید تا با قلک گربه‌ای پیشرفتتان را لحظه‌به‌لحظه ببینید.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Button(
+                                onClick = {
+                                    editingGoal = null
+                                    showCreateOrEditDialog = true
+                                }
+                            ) {
+                                Text("ایجاد اولین هدف مالی")
                             }
-                        )
+                        }
                     }
                 }
             } else {
@@ -309,12 +381,16 @@ private fun GoalItemCard(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.weight(1f)
                 ) {
-                    Icon(
-                        imageVector = if (goal.isCompleted) Icons.Rounded.CheckCircle else Icons.Rounded.Flag,
-                        contentDescription = null,
-                        tint = accent,
-                        modifier = Modifier.size(22.dp)
-                    )
+                    if (goal.isCompleted) {
+                        Icon(
+                            imageVector = Icons.Rounded.CheckCircle,
+                            contentDescription = null,
+                            tint = accent,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    } else {
+                        CatPawWithPencilIcon(size = 26.dp)
+                    }
                     Spacer(modifier = Modifier.width(8.dp))
                     Column {
                         Text(

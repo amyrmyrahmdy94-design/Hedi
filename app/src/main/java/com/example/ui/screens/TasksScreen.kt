@@ -82,6 +82,7 @@ import com.example.data.local.TaskEntity
 import com.example.data.repository.TaskWithSubtasks
 import com.example.ui.components.BeautifulButterflyIcon
 import com.example.ui.components.BlendedCatPawVectorIcon
+import com.example.ui.components.HediBrandPageHeader
 import com.example.ui.components.IridescentButterflyBadge
 import com.example.ui.components.JalaliDatePickerDialog
 import com.example.ui.components.PildarCard
@@ -128,62 +129,40 @@ fun TasksScreen(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 92.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Header featuring Iridescent Butterfly Badge + Cat Paw Charm
+            // Unified Hedi Bank top page header featuring Iridescent Butterfly Badge
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                        IconButton(
-                            onClick = onBack,
-                            modifier = Modifier.testTag("tasks_back_button")
-                        ) {
-                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "بازگشت")
-                        }
-                        IridescentButterflyBadge(size = 46.dp)
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Column {
-                            Text(
-                                text = "یادداشت‌ها و کارها",
-                                style = MaterialTheme.typography.headlineSmall,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = "موضوع و زیرموردهای دلخواه خودتان را بنویسید",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-
-                    if (activeTasks.isNotEmpty()) {
-                        Surface(
-                            shape = RoundedCornerShape(999.dp),
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f))
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                HediBrandPageHeader(
+                    title = "یادداشت‌ها و کارها",
+                    subtitle = "موضوع و زیرموردهای دلخواه خودتان را بنویسید",
+                    onBack = onBack,
+                    backTestTag = "tasks_back_button",
+                    badgeContent = { IridescentButterflyBadge(size = 46.dp) },
+                    trailingContent = if (activeTasks.isNotEmpty()) {
+                        {
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f))
                             ) {
-                                BeautifulButterflyIcon(size = 15.dp)
-                                Spacer(modifier = Modifier.width(5.dp))
-                                Text(
-                                    text = "${
-                                        PersianFormatters.formatDigits(activeTasks.size.toString(), settings.usePersianDigits)
-                                    } فعال",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    fontWeight = FontWeight.Bold
-                                )
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    BeautifulButterflyIcon(size = 15.dp)
+                                    Spacer(modifier = Modifier.width(5.dp))
+                                    Text(
+                                        text = "${
+                                            PersianFormatters.formatDigits(activeTasks.size.toString(), settings.usePersianDigits)
+                                        } فعال",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
                             }
                         }
-                    }
-                }
+                    } else null
+                )
             }
 
             // Lush Butterfly & Sunset Copper Summary Banner (matches Home Hero aesthetic!)

@@ -58,7 +58,9 @@ import com.example.data.local.TransactionEntity
 import com.example.data.model.PaymentMethod
 import com.example.data.model.TransactionCategory
 import com.example.data.model.TransactionType
+import com.example.ui.components.BlendedCatPawBadge
 import com.example.ui.components.EmptyStateBox
+import com.example.ui.components.HediBrandPageHeader
 import com.example.ui.components.JalaliDatePickerDialog
 import com.example.ui.components.PildarCard
 import com.example.ui.theme.LocalPildarColors
@@ -152,59 +154,55 @@ fun TransactionsScreen(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 88.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Header + Recurring Button + Sort
+            // Unified Hedi Bank Top Brand Header + Recurring Button + Sort
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "تاریخچه تراکنش‌ها",
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedButton(
-                            onClick = { showRecurringDialog = true },
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                            modifier = Modifier.testTag("open_recurring_button")
-                        ) {
-                            Icon(Icons.Rounded.Repeat, contentDescription = "تراکنش‌های دوره‌ای", modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text("دوره‌ای (${PersianFormatters.formatDigits(state.recurringItems.size.toString(), settings.usePersianDigits)})", style = MaterialTheme.typography.labelSmall)
-                        }
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Box {
-                            IconButton(
-                                onClick = { sortMenuExpanded = true },
-                                modifier = Modifier.testTag("sort_transactions_button")
+                HediBrandPageHeader(
+                    title = "تاریخچه تراکنش‌ها",
+                    subtitle = "مدیریت و جستجوی هوشمند تراکنش‌ها",
+                    badgeContent = { BlendedCatPawBadge(size = 44.dp, showCatEars = true) },
+                    trailingContent = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            OutlinedButton(
+                                onClick = { showRecurringDialog = true },
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                modifier = Modifier.testTag("open_recurring_button")
                             ) {
-                                Icon(Icons.Rounded.Sort, contentDescription = "مرتب‌سازی")
+                                Icon(Icons.Rounded.Repeat, contentDescription = "تراکنش‌های دوره‌ای", modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("دوره‌ای (${PersianFormatters.formatDigits(state.recurringItems.size.toString(), settings.usePersianDigits)})", style = MaterialTheme.typography.labelSmall)
                             }
-                            DropdownMenu(
-                                expanded = sortMenuExpanded,
-                                onDismissRequest = { sortMenuExpanded = false }
-                            ) {
-                                TransactionSortOrder.entries.forEach { order ->
-                                    DropdownMenuItem(
-                                        text = {
-                                            Text(
-                                                text = order.labelFa,
-                                                fontWeight = if (sortOrder == order) FontWeight.Bold else FontWeight.Normal,
-                                                color = if (sortOrder == order) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                                            )
-                                        },
-                                        onClick = {
-                                            sortOrder = order
-                                            sortMenuExpanded = false
-                                        }
-                                    )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Box {
+                                IconButton(
+                                    onClick = { sortMenuExpanded = true },
+                                    modifier = Modifier.testTag("sort_transactions_button")
+                                ) {
+                                    Icon(Icons.Rounded.Sort, contentDescription = "مرتب‌سازی")
+                                }
+                                DropdownMenu(
+                                    expanded = sortMenuExpanded,
+                                    onDismissRequest = { sortMenuExpanded = false }
+                                ) {
+                                    TransactionSortOrder.entries.forEach { order ->
+                                        DropdownMenuItem(
+                                            text = {
+                                                Text(
+                                                    text = order.labelFa,
+                                                    fontWeight = if (sortOrder == order) FontWeight.Bold else FontWeight.Normal,
+                                                    color = if (sortOrder == order) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                                )
+                                            },
+                                            onClick = {
+                                                sortOrder = order
+                                                sortMenuExpanded = false
+                                            }
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
-                }
+                )
             }
 
             // Search Bar

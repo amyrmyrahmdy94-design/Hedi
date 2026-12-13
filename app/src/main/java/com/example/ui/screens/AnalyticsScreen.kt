@@ -54,10 +54,12 @@ import com.example.core.PersianFormatters
 import com.example.core.ReportPeriod
 import com.example.data.local.BudgetEntity
 import com.example.data.model.TransactionCategory
+import com.example.ui.components.BlendedCatPawBadge
 import com.example.ui.components.BudgetProgressItem
 import com.example.ui.components.CashflowDonutChartCard
 import com.example.ui.components.EditCashOnHandDialog
 import com.example.ui.components.EmptyStateBox
+import com.example.ui.components.HediBrandPageHeader
 import com.example.ui.components.InteractiveExpensePieChart
 import com.example.ui.components.InteractiveFinanceLineChart
 import com.example.ui.components.JalaliDatePickerDialog
@@ -133,27 +135,23 @@ fun AnalyticsScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "آمار، نمودارها و بودجه",
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold
-                )
-                OutlinedButton(
-                    onClick = onOpenCalculator,
-                    shape = RoundedCornerShape(14.dp),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                    modifier = Modifier.testTag("analytics_open_calculator")
-                ) {
-                    Icon(Icons.Rounded.Calculate, contentDescription = "ماشین حساب حرفه‌ای", modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(5.dp))
-                    Text("ماشین حساب", style = MaterialTheme.typography.labelSmall)
+            HediBrandPageHeader(
+                title = "آمار و بودجه",
+                subtitle = "نمودارهای زنده دخل‌وخرج و تحلیل مالی",
+                badgeContent = { BlendedCatPawBadge(size = 44.dp, showCatEars = true) },
+                trailingContent = {
+                    OutlinedButton(
+                        onClick = onOpenCalculator,
+                        shape = RoundedCornerShape(14.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                        modifier = Modifier.testTag("analytics_open_calculator")
+                    ) {
+                        Icon(Icons.Rounded.Calculate, contentDescription = "ماشین حساب حرفه‌ای", modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Text("ماشین حساب", style = MaterialTheme.typography.labelSmall)
+                    }
                 }
-            }
+            )
             Spacer(modifier = Modifier.height(8.dp))
             Row(
                 modifier = Modifier

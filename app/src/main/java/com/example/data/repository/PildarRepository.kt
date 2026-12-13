@@ -133,6 +133,7 @@ class PildarRepository(
     suspend fun setSelectedCity(city: String) = preferences.setSelectedCity(city)
     suspend fun setAuthorizedPriceProviderUrl(url: String) = preferences.setAuthorizedPriceProviderUrl(url)
     suspend fun setCashOffsetToman(offsetToman: Long) = preferences.setCashOffsetToman(offsetToman)
+    suspend fun setInitialBalanceOnboardingDone(done: Boolean) = preferences.setInitialBalanceOnboardingDone(done)
 
     // Tasks & Checklists
     suspend fun saveTaskWithSubtasks(

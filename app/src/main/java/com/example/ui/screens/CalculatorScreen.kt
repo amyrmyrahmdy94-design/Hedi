@@ -249,6 +249,24 @@ fun CalculatorScreen(
             }
         }
 
+        // Subtle Hedi Bank sunset horizon rim echoing the unified page header style (zero scroll impact)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.5.dp)
+                .clip(RoundedCornerShape(999.dp))
+                .background(
+                    Brush.horizontalGradient(
+                        colors = listOf(
+                            MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.7f else 0.85f),
+                            MaterialTheme.colorScheme.tertiary.copy(alpha = 0.5f),
+                            MaterialTheme.colorScheme.secondary.copy(alpha = 0.4f),
+                            Color.Transparent
+                        )
+                    )
+                )
+        )
+
         // 2. Compact Primary Domain Switcher: ثبت هزینه و مالی vs درسی و تبدیل واحد
         Surface(
             shape = RoundedCornerShape(16.dp),

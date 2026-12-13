@@ -48,8 +48,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -70,6 +72,10 @@ import com.example.data.local.TransactionEntity
 import com.example.data.model.TransactionType
 import com.example.ui.components.BeautifulButterflyIcon
 import com.example.ui.components.BlendedCatPawVectorIcon
+import com.example.ui.components.CatPawWithPencilIcon
+import com.example.ui.components.InitialBalanceOnboardingDialog
+import com.example.ui.theme.FeaturedCopperBorderDark
+import com.example.ui.theme.FeaturedCopperBorderLight
 import com.example.ui.theme.LocalPildarColors
 import com.example.ui.screens.AddEditTransactionSheet
 import com.example.ui.screens.AnalyticsScreen
@@ -146,36 +152,46 @@ fun PildarApp(
                 .fillMaxSize()
                 .background(baseBg)
                 .drawBehind {
-                    // Velvety ambient lighting halos so screens feel warm, alive, and never flat/dry
-                    val topGlow = if (isDark) Color(0x2AE58454) else Color(0x28E58454)
-                    val sideGlow = if (isDark) Color(0x1C6A3E78) else Color(0x1C2DD4BF)
-                    val bottomGlow = if (isDark) Color(0x182DD4BF) else Color(0x20F6C28B)
+                    // Rich velvety ambient lighting halos tailored equally for Dark & Light modes
+                    val topGlow = if (isDark) Color(0x2EE58454) else Color(0x3DE88A52)
+                    val sideGlow = if (isDark) Color(0x206A3E78) else Color(0x249B6CB8)
+                    val bottomGlow = if (isDark) Color(0x1E2DD4BF) else Color(0x2A23B3A0)
+                    val warmCenterWash = if (isDark) Color(0x10F4B976) else Color(0x22FFD5A5)
                     drawCircle(
                         brush = Brush.radialGradient(
                             colors = listOf(topGlow, Color.Transparent),
                             center = Offset(size.width * 0.85f, size.height * 0.08f),
-                            radius = size.width * 0.85f
+                            radius = size.width * 0.88f
                         ),
-                        radius = size.width * 0.85f,
+                        radius = size.width * 0.88f,
                         center = Offset(size.width * 0.85f, size.height * 0.08f)
                     )
                     drawCircle(
                         brush = Brush.radialGradient(
                             colors = listOf(sideGlow, Color.Transparent),
                             center = Offset(size.width * 0.12f, size.height * 0.42f),
-                            radius = size.width * 0.75f
+                            radius = size.width * 0.78f
                         ),
-                        radius = size.width * 0.75f,
+                        radius = size.width * 0.78f,
                         center = Offset(size.width * 0.12f, size.height * 0.42f)
                     )
                     drawCircle(
                         brush = Brush.radialGradient(
                             colors = listOf(bottomGlow, Color.Transparent),
                             center = Offset(size.width * 0.78f, size.height * 0.88f),
-                            radius = size.width * 0.7f
+                            radius = size.width * 0.72f
                         ),
-                        radius = size.width * 0.7f,
+                        radius = size.width * 0.72f,
                         center = Offset(size.width * 0.78f, size.height * 0.88f)
+                    )
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(warmCenterWash, Color.Transparent),
+                            center = Offset(size.width * 0.5f, size.height * 0.55f),
+                            radius = size.width * 0.65f
+                        ),
+                        radius = size.width * 0.65f,
+                        center = Offset(size.width * 0.5f, size.height * 0.55f)
                     )
                 }
         ) {
@@ -208,10 +224,20 @@ fun PildarApp(
                                     selected = selected,
                                     onClick = { navigateToTab(tab.route) },
                                     icon = {
-                                        Icon(
-                                            imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                            contentDescription = tab.labelFa
-                                        )
+                                        when (tab) {
+                                            PildarTab.HOME -> BlendedCatPawVectorIcon(
+                                                size = 20.dp,
+                                                tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                            PildarTab.GOALS -> CatPawWithPencilIcon(
+                                                size = 21.dp,
+                                                modifier = Modifier.alpha(if (selected) 1f else 0.78f)
+                                            )
+                                            else -> Icon(
+                                                imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                                                contentDescription = tab.labelFa
+                                            )
+                                        }
                                     },
                                     label = {
                                         Text(
@@ -412,13 +438,29 @@ fun PildarApp(
                     }
                 )
             }
+
+            // First-launch starting balance onboarding dialog
+            if (state.isSettingsLoaded &&
+                !state.settings.hasCompletedInitialBalanceOnboarding &&
+                state.transactions.isEmpty()
+            ) {
+                InitialBalanceOnboardingDialog(
+                    showRial = state.settings.showRialInsteadOfToman,
+                    usePersianDigits = state.settings.usePersianDigits,
+                    onConfirm = { amountToman, paymentMethod ->
+                        viewModel.completeInitialBalanceOnboarding(amountToman, paymentMethod)
+                    },
+                    onSkip = { viewModel.skipInitialBalanceOnboarding() }
+                )
+            }
         }
     }
 }
 
 /**
- * Floating rounded pill bottom navigation bar inspired by the reference screenshot,
- * with warm copper active tab highlight and safe navigationBarsPadding().
+ * Floating rounded pill bottom navigation bar with rich copper-gold-turquoise metallic border,
+ * an iridescent butterfly perched gracefully right on the top border rim,
+ * Cat Paw home icon, and Cat Paw holding a Pencil on the Goals tab.
  */
 @Composable
 private fun HediFloatingBottomBar(
@@ -426,92 +468,195 @@ private fun HediFloatingBottomBar(
     onSelectTab: (PildarTab) -> Unit
 ) {
     val isDark = LocalPildarColors.current.isDark
-    val barBg = if (isDark) Color(0xF01E1611) else MaterialTheme.colorScheme.surface
-    val barBorderBrush = Brush.horizontalGradient(
-        colors = listOf(
-            MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
-            MaterialTheme.colorScheme.outlineVariant,
-            MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f)
+    val barBrush = if (isDark) {
+        Brush.verticalGradient(
+            colors = listOf(Color(0xF5261B15), Color(0xF519120E))
         )
+    } else {
+        Brush.verticalGradient(
+            colors = listOf(Color(0xFAFFFBF6), Color(0xFAFAF0E4))
+        )
+    }
+    val barBorderBrush = Brush.horizontalGradient(
+        colors = if (isDark) {
+            listOf(
+                FeaturedCopperBorderDark.copy(alpha = 0.85f),
+                Color(0xA6F4B976),
+                Color(0x88A06CC8),
+                Color(0x992DD4BF),
+                FeaturedCopperBorderDark.copy(alpha = 0.85f)
+            )
+        } else {
+            listOf(
+                FeaturedCopperBorderLight,
+                Color(0xD9D4843E),
+                Color(0xB3935BA8),
+                Color(0xCC0D8A7B),
+                FeaturedCopperBorderLight
+            )
+        }
     )
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 10.dp, vertical = 8.dp)
+            .padding(start = 10.dp, end = 10.dp, top = 2.dp, bottom = 8.dp)
     ) {
+        // Main floating navigation pill with generous top space for the rim butterfly
         Surface(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 11.dp),
             shape = RoundedCornerShape(28.dp),
-            color = barBg,
-            border = BorderStroke(1.1.dp, barBorderBrush),
-            shadowElevation = 10.dp
+            color = Color.Transparent,
+            border = BorderStroke(1.45.dp, barBorderBrush),
+            shadowElevation = if (isDark) 12.dp else 10.dp
         ) {
-            Row(
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 6.dp, vertical = 7.dp),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .background(barBrush)
             ) {
-                PildarTab.entries.forEach { tab ->
-                    val selected = currentRoute == tab.route
-                    val pillBrush = if (selected) {
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                MaterialTheme.colorScheme.primaryContainer,
-                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 6.dp, vertical = 7.dp),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    PildarTab.entries.forEach { tab ->
+                        val selected = currentRoute == tab.route
+                        val pillBrush = if (selected) {
+                            Brush.verticalGradient(
+                                colors = if (isDark) {
+                                    listOf(
+                                        MaterialTheme.colorScheme.primaryContainer,
+                                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
+                                    )
+                                } else {
+                                    listOf(
+                                        Color(0xFFFFDFC7),
+                                        Color(0xFFF6C8A4).copy(alpha = 0.72f)
+                                    )
+                                }
                             )
-                        )
-                    } else {
-                        Brush.verticalGradient(colors = listOf(Color.Transparent, Color.Transparent))
-                    }
-                    val tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                        } else {
+                            Brush.verticalGradient(colors = listOf(Color.Transparent, Color.Transparent))
+                        }
+                        val pillBorder = if (selected) {
+                            BorderStroke(
+                                width = 1.dp,
+                                color = MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.48f else 0.55f)
+                            )
+                        } else null
+                        val tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
 
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(pillBrush)
-                            .clickable { onSelectTab(tab) }
-                            .padding(vertical = 8.dp, horizontal = 1.dp)
-                            .testTag(tab.testTag),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        when {
-                            tab == PildarTab.HOME -> {
-                                BlendedCatPawVectorIcon(
-                                    size = 20.dp,
-                                    tint = tint
-                                )
-                            }
-                            tab == PildarTab.CALCULATOR && selected -> {
-                                BeautifulButterflyIcon(size = 21.dp)
-                            }
-                            else -> {
-                                Icon(
-                                    imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                    contentDescription = tab.labelFa,
-                                    tint = tint,
-                                    modifier = Modifier.size(20.dp)
+                        Surface(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(20.dp))
+                                .clickable { onSelectTab(tab) }
+                                .testTag(tab.testTag),
+                            shape = RoundedCornerShape(20.dp),
+                            color = Color.Transparent,
+                            border = pillBorder
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .background(pillBrush)
+                                    .padding(vertical = 8.dp, horizontal = 1.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                when {
+                                    tab == PildarTab.HOME -> {
+                                        BlendedCatPawVectorIcon(
+                                            size = 20.dp,
+                                            tint = tint
+                                        )
+                                    }
+                                    tab == PildarTab.GOALS -> {
+                                        CatPawWithPencilIcon(
+                                            size = 21.dp,
+                                            modifier = Modifier.alpha(if (selected) 1f else 0.80f)
+                                        )
+                                    }
+                                    tab == PildarTab.CALCULATOR && selected -> {
+                                        BeautifulButterflyIcon(size = 21.dp)
+                                    }
+                                    else -> {
+                                        Icon(
+                                            imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                                            contentDescription = tab.labelFa,
+                                            tint = tint,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                }
+                                Spacer(modifier = Modifier.height(3.dp))
+                                Text(
+                                    text = tab.labelFa,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                    color = tint,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
-                        Spacer(modifier = Modifier.height(3.dp))
-                        Text(
-                            text = tab.labelFa,
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                            color = tint,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis
-                        )
                     }
                 }
             }
+        }
+
+        // Delicate iridescent butterfly perched right ON the top border rim of the bottom bar!
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(end = 22.dp)
+                .size(26.dp)
+                .drawBehind {
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                if (isDark) Color(0x55E58454) else Color(0x66F09B64),
+                                Color.Transparent
+                            )
+                        )
+                    )
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            BeautifulButterflyIcon(
+                size = 23.dp,
+                modifier = Modifier.rotate(-14f)
+            )
+        }
+
+        // Subtle matching mini cat-paw jewel resting along the opposite top rim edge
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(start = 24.dp, top = 5.dp)
+                .size(16.dp)
+                .drawBehind {
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                if (isDark) Color(0x442DD4BF) else Color(0x550D8A7B),
+                                Color.Transparent
+                            )
+                        )
+                    )
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            BlendedCatPawVectorIcon(
+                size = 13.dp,
+                tint = if (isDark) Color(0xE0F4B976) else MaterialTheme.colorScheme.primary
+            )
         }
     }
 }

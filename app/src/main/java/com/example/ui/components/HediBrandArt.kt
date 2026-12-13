@@ -1,5 +1,11 @@
 package com.example.ui.components
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -8,6 +14,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,15 +26,19 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -39,11 +50,14 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.ui.theme.LocalPildarColors
 
 /**
  * Framed luminous Hedi Bank Cat-Crest Shield Emblem with pointed cat ears, subtle whiskers,
@@ -284,6 +298,7 @@ fun IridescentButterflyBadge(
     size: Dp = 44.dp,
     modifier: Modifier = Modifier
 ) {
+    val isDark = LocalPildarColors.current.isDark
     val borderBrush = Brush.linearGradient(
         colors = listOf(
             Color(0xFF38E8D3),
@@ -291,16 +306,17 @@ fun IridescentButterflyBadge(
             Color(0xFFE58454)
         )
     )
+    val bgBrush = if (isDark) {
+        Brush.linearGradient(colors = listOf(Color(0xFF472111), Color(0xFF24171D), Color(0xFF172D2B)))
+    } else {
+        Brush.linearGradient(colors = listOf(Color(0xFF6B3219), Color(0xFF4A263C), Color(0xFF1E4C47)))
+    }
     Box(
         modifier = modifier
             .size(size)
             .clip(RoundedCornerShape(15.dp))
-            .background(
-                Brush.linearGradient(
-                    colors = listOf(Color(0xFF472111), Color(0xFF24171D), Color(0xFF172D2B))
-                )
-            )
-            .border(1.4.dp, borderBrush, RoundedCornerShape(15.dp)),
+            .background(bgBrush)
+            .border(1.5.dp, borderBrush, RoundedCornerShape(15.dp)),
         contentAlignment = Alignment.Center
     ) {
         BeautifulButterflyIcon(size = size * 0.66f)
@@ -640,5 +656,489 @@ fun HediSectionHeader(
                 }
             }
         }
+    }
+}
+
+/**
+ * Cute Cat Paw holding a golden-turquoise Pencil — the signature emblem for the Goals section!
+ */
+@Composable
+fun CatPawWithPencilIcon(
+    modifier: Modifier = Modifier,
+    size: Dp = 28.dp
+) {
+    Canvas(modifier = modifier.size(size)) {
+        val w = this.size.width
+        val h = this.size.height
+
+        // 1. Diagonal golden-turquoise pencil tucked into the cat paw
+        rotate(-34f, pivot = Offset(w * 0.56f, h * 0.44f)) {
+            val pLeft = w * 0.44f
+            val pTop = h * 0.08f
+            val pWidth = w * 0.19f
+            val pHeight = h * 0.66f
+
+            // Pink eraser cap at top
+            drawRoundRect(
+                color = Color(0xFFF28B9C),
+                topLeft = Offset(pLeft, pTop),
+                size = Size(pWidth, h * 0.11f),
+                cornerRadius = CornerRadius(w * 0.05f, w * 0.05f)
+            )
+            // Metallic ferrule band
+            drawRect(
+                color = Color(0xFFE7D3BE),
+                topLeft = Offset(pLeft, pTop + h * 0.09f),
+                size = Size(pWidth, h * 0.06f)
+            )
+            // Pencil body (warm gold + turquoise stripe)
+            drawRect(
+                brush = Brush.horizontalGradient(
+                    colors = listOf(Color(0xFFFFC86B), Color(0xFFE58454), Color(0xFF2DD4BF)),
+                    startX = pLeft,
+                    endX = pLeft + pWidth
+                ),
+                topLeft = Offset(pLeft, pTop + h * 0.15f),
+                size = Size(pWidth, pHeight - h * 0.25f)
+            )
+            // Wooden sharpened cone
+            val cone = Path().apply {
+                moveTo(pLeft, pTop + pHeight - h * 0.10f)
+                lineTo(pLeft + pWidth, pTop + pHeight - h * 0.10f)
+                lineTo(pLeft + pWidth * 0.5f, pTop + pHeight + h * 0.11f)
+                close()
+            }
+            drawPath(cone, color = Color(0xFFF7DAB8))
+            // Graphite tip
+            val tip = Path().apply {
+                moveTo(pLeft + pWidth * 0.30f, pTop + pHeight + h * 0.02f)
+                lineTo(pLeft + pWidth * 0.70f, pTop + pHeight + h * 0.02f)
+                lineTo(pLeft + pWidth * 0.50f, pTop + pHeight + h * 0.11f)
+                close()
+            }
+            drawPath(tip, color = Color(0xFF2D1F1A))
+        }
+
+        // 2. Cute fluffy Cat Paw gripping the pencil from bottom-start
+        val pawFill = Brush.linearGradient(
+            colors = listOf(Color(0xFFFFE7D1), Color(0xFFEBA06F), Color(0xFFD57242))
+        )
+        val padPink = Color(0xFFF39AA4)
+
+        // Main palm
+        val palm = Path().apply {
+            moveTo(w * 0.36f, h * 0.54f)
+            cubicTo(w * 0.54f, h * 0.52f, w * 0.66f, h * 0.69f, w * 0.61f, h * 0.85f)
+            cubicTo(w * 0.56f, h * 0.96f, w * 0.26f, h * 0.96f, w * 0.19f, h * 0.84f)
+            cubicTo(w * 0.12f, h * 0.70f, w * 0.22f, h * 0.55f, w * 0.36f, h * 0.54f)
+            close()
+        }
+        drawPath(palm, brush = pawFill)
+        // Soft heart-like pink inner pad
+        drawOval(
+            color = padPink,
+            topLeft = Offset(w * 0.27f, h * 0.68f),
+            size = Size(w * 0.23f, h * 0.17f)
+        )
+
+        // Four cute cat toes hugging around the pencil
+        val toes = listOf(
+            Triple(Offset(w * 0.14f, h * 0.48f), -26f, Size(w * 0.15f, h * 0.20f)),
+            Triple(Offset(w * 0.27f, h * 0.35f), -10f, Size(w * 0.15f, h * 0.20f)),
+            Triple(Offset(w * 0.44f, h * 0.36f), 12f, Size(w * 0.15f, h * 0.20f)),
+            Triple(Offset(w * 0.56f, h * 0.50f), 28f, Size(w * 0.15f, h * 0.20f))
+        )
+        toes.forEach { (pos, deg, sz) ->
+            rotate(deg, pivot = Offset(pos.x + sz.width / 2f, pos.y + sz.height / 2f)) {
+                drawOval(brush = pawFill, topLeft = pos, size = sz)
+                drawOval(
+                    color = padPink.copy(alpha = 0.85f),
+                    topLeft = Offset(pos.x + sz.width * 0.25f, pos.y + sz.height * 0.32f),
+                    size = Size(sz.width * 0.50f, sz.height * 0.48f)
+                )
+            }
+        }
+
+        // Tiny gold star sparkle near pencil tip
+        drawCircle(color = Color(0xFFFFE699), radius = w * 0.045f, center = Offset(w * 0.84f, h * 0.78f))
+    }
+}
+
+/**
+ * Framed luminous emblem featuring the Cat Paw holding a Pencil for the Goals header & Bento card.
+ */
+@Composable
+fun CatPawWithPencilBadge(
+    size: Dp = 44.dp,
+    modifier: Modifier = Modifier
+) {
+    val isDark = LocalPildarColors.current.isDark
+    val borderBrush = Brush.linearGradient(
+        colors = listOf(Color(0xFFFFD48B), Color(0xFFE58454), Color(0xFF2DD4BF))
+    )
+    val bgBrush = if (isDark) {
+        Brush.linearGradient(colors = listOf(Color(0xFF472512), Color(0xFF2A1D18), Color(0xFF1A302D)))
+    } else {
+        Brush.linearGradient(colors = listOf(Color(0xFF7B3B18), Color(0xFF532C28), Color(0xFF1F4E49)))
+    }
+    Box(
+        modifier = modifier
+            .size(size)
+            .clip(RoundedCornerShape(15.dp))
+            .background(bgBrush)
+            .border(1.5.dp, borderBrush, RoundedCornerShape(15.dp)),
+        contentAlignment = Alignment.Center
+    ) {
+        CatPawWithPencilIcon(size = size * 0.72f)
+    }
+}
+
+/**
+ * Custom animated illustration of a cute Cat-Shaped Ceramic Piggy Bank with a small iridescent
+ * Butterfly fluttering above and dropping a gleaming golden coin into the coin slot!
+ */
+@Composable
+fun CatPiggyBankWithButterflyCoin(
+    modifier: Modifier = Modifier,
+    width: Dp = 108.dp,
+    height: Dp = 104.dp
+) {
+    val transition = rememberInfiniteTransition(label = "butterfly_coin_bob")
+    val bobOffset by transition.animateFloat(
+        initialValue = -3.5f,
+        targetValue = 3.5f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1500, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "bob_y"
+    )
+    val wingFlap by transition.animateFloat(
+        initialValue = 0.84f,
+        targetValue = 1.05f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 480, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "wing_flap"
+    )
+
+    Canvas(modifier = modifier.size(width = width, height = height)) {
+        val w = this.size.width
+        val h = this.size.height
+        val bobPx = bobOffset.dp.toPx()
+
+        // 1. Soft floor shadow under the cat piggy bank
+        drawOval(
+            color = Color(0x33000000),
+            topLeft = Offset(w * 0.16f, h * 0.88f),
+            size = Size(w * 0.68f, h * 0.09f)
+        )
+
+        // 2. Cute curling cat tail on the side
+        val tailPath = Path().apply {
+            moveTo(w * 0.78f, h * 0.74f)
+            cubicTo(w * 0.96f, h * 0.72f, w * 0.96f, h * 0.46f, w * 0.84f, h * 0.48f)
+        }
+        drawPath(
+            path = tailPath,
+            brush = Brush.linearGradient(listOf(Color(0xFFE69A6A), Color(0xFFC56A3B))),
+            style = Stroke(width = w * 0.075f, cap = StrokeCap.Round)
+        )
+
+        // 3. Pointed ceramic cat ears atop the piggy bank
+        val leftEar = Path().apply {
+            moveTo(w * 0.21f, h * 0.52f)
+            lineTo(w * 0.24f, h * 0.30f)
+            lineTo(w * 0.40f, h * 0.43f)
+            close()
+        }
+        val rightEar = Path().apply {
+            moveTo(w * 0.79f, h * 0.52f)
+            lineTo(w * 0.76f, h * 0.30f)
+            lineTo(w * 0.60f, h * 0.43f)
+            close()
+        }
+        val earFill = Brush.verticalGradient(listOf(Color(0xFFFFD8B8), Color(0xFFE08552)))
+        drawPath(leftEar, brush = earFill)
+        drawPath(rightEar, brush = earFill)
+
+        // Pink inner ears
+        val leftInner = Path().apply {
+            moveTo(w * 0.25f, h * 0.48f)
+            lineTo(w * 0.27f, h * 0.35f)
+            lineTo(w * 0.36f, h * 0.43f)
+            close()
+        }
+        val rightInner = Path().apply {
+            moveTo(w * 0.75f, h * 0.48f)
+            lineTo(w * 0.73f, h * 0.35f)
+            lineTo(w * 0.64f, h * 0.43f)
+            close()
+        }
+        drawPath(leftInner, color = Color(0xFFF49EA8))
+        drawPath(rightInner, color = Color(0xFFF49EA8))
+
+        // 4. Plump ceramic Cat Piggy Bank body
+        val bodyBrush = Brush.radialGradient(
+            colors = listOf(Color(0xFFFFF0DF), Color(0xFFF3B88C), Color(0xFFCD6C3C)),
+            center = Offset(w * 0.42f, h * 0.56f),
+            radius = w * 0.48f
+        )
+        drawOval(
+            brush = bodyBrush,
+            topLeft = Offset(w * 0.16f, h * 0.41f),
+            size = Size(w * 0.68f, h * 0.48f)
+        )
+        // Rim highlight around ceramic body
+        drawOval(
+            color = Color(0x66FFF4E6),
+            topLeft = Offset(w * 0.16f, h * 0.41f),
+            size = Size(w * 0.68f, h * 0.48f),
+            style = Stroke(width = 1.4.dp.toPx())
+        )
+        // Little stubby ceramic paws at bottom
+        drawRoundRect(
+            color = Color(0xFFE7A275),
+            topLeft = Offset(w * 0.26f, h * 0.81f),
+            size = Size(w * 0.14f, h * 0.10f),
+            cornerRadius = CornerRadius(w * 0.06f, w * 0.06f)
+        )
+        drawRoundRect(
+            color = Color(0xFFE7A275),
+            topLeft = Offset(w * 0.60f, h * 0.81f),
+            size = Size(w * 0.14f, h * 0.10f),
+            cornerRadius = CornerRadius(w * 0.06f, w * 0.06f)
+        )
+
+        // Glossy ceramic specular gleam on cheek/shoulder
+        drawOval(
+            color = Color(0x55FFFFFF),
+            topLeft = Offset(w * 0.24f, h * 0.48f),
+            size = Size(w * 0.14f, h * 0.07f)
+        )
+
+        // 5. Coin slot right on top of the cat piggy bank!
+        drawRoundRect(
+            color = Color(0xFF3E1C0D),
+            topLeft = Offset(w * 0.39f, h * 0.435f),
+            size = Size(w * 0.22f, h * 0.048f),
+            cornerRadius = CornerRadius(w * 0.025f, w * 0.025f)
+        )
+        drawRoundRect(
+            color = Color(0xAAFFE4C4),
+            topLeft = Offset(w * 0.39f, h * 0.435f),
+            size = Size(w * 0.22f, h * 0.048f),
+            cornerRadius = CornerRadius(w * 0.025f, w * 0.025f),
+            style = Stroke(width = 0.9.dp.toPx())
+        )
+
+        // 6. Cute Cat Face on the piggy bank (happy eyes, pink nose, tiny smile, whiskers, blush)
+        val faceInk = Color(0xFF422114)
+        val eyeL = Path().apply {
+            moveTo(w * 0.32f, h * 0.64f)
+            quadraticTo(w * 0.37f, h * 0.58f, w * 0.42f, h * 0.64f)
+        }
+        val eyeR = Path().apply {
+            moveTo(w * 0.58f, h * 0.64f)
+            quadraticTo(w * 0.63f, h * 0.58f, w * 0.68f, h * 0.64f)
+        }
+        drawPath(eyeL, color = faceInk, style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round))
+        drawPath(eyeR, color = faceInk, style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round))
+
+        // Rosy blush circles
+        drawCircle(color = Color(0x77F07B84), radius = w * 0.055f, center = Offset(w * 0.29f, h * 0.69f))
+        drawCircle(color = Color(0x77F07B84), radius = w * 0.055f, center = Offset(w * 0.71f, h * 0.69f))
+
+        // Cute tiny pink nose + ":3" cat smile
+        drawOval(
+            color = Color(0xFFEA7682),
+            topLeft = Offset(w * 0.468f, h * 0.665f),
+            size = Size(w * 0.064f, h * 0.045f)
+        )
+        val mouth = Path().apply {
+            moveTo(w * 0.44f, h * 0.72f)
+            quadraticTo(w * 0.47f, h * 0.76f, w * 0.50f, h * 0.72f)
+            quadraticTo(w * 0.53f, h * 0.76f, w * 0.56f, h * 0.72f)
+        }
+        drawPath(mouth, color = faceInk, style = Stroke(width = 1.6.dp.toPx(), cap = StrokeCap.Round))
+
+        // Whiskers
+        val ws = 1.2.dp.toPx()
+        drawLine(faceInk.copy(alpha = 0.65f), Offset(w * 0.14f, h * 0.64f), Offset(w * 0.24f, h * 0.66f), ws, StrokeCap.Round)
+        drawLine(faceInk.copy(alpha = 0.65f), Offset(w * 0.14f, h * 0.71f), Offset(w * 0.24f, h * 0.70f), ws, StrokeCap.Round)
+        drawLine(faceInk.copy(alpha = 0.65f), Offset(w * 0.86f, h * 0.64f), Offset(w * 0.76f, h * 0.66f), ws, StrokeCap.Round)
+        drawLine(faceInk.copy(alpha = 0.65f), Offset(w * 0.86f, h * 0.71f), Offset(w * 0.76f, h * 0.70f), ws, StrokeCap.Round)
+
+        // 7. Gleaming Golden Coin dropping into the slot (gently animated!)
+        val coinCenter = Offset(w * 0.50f, h * 0.34f + bobPx)
+        val coinRadius = w * 0.095f
+        // Warm golden halo around coin
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(Color(0x66FFD966), Color.Transparent),
+                center = coinCenter,
+                radius = coinRadius * 1.9f
+            ),
+            radius = coinRadius * 1.9f,
+            center = coinCenter
+        )
+        drawCircle(
+            brush = Brush.linearGradient(
+                colors = listOf(Color(0xFFFFF0A6), Color(0xFFF5B52E), Color(0xFFD98218)),
+                start = Offset(coinCenter.x - coinRadius, coinCenter.y - coinRadius),
+                end = Offset(coinCenter.x + coinRadius, coinCenter.y + coinRadius)
+            ),
+            radius = coinRadius,
+            center = coinCenter
+        )
+        drawCircle(
+            color = Color(0xFFFFF8D6),
+            radius = coinRadius * 0.72f,
+            center = coinCenter,
+            style = Stroke(width = 1.dp.toPx())
+        )
+
+        // 8. Small Iridescent Butterfly carrying & guiding the golden coin from above!
+        val bfCx = w * 0.52f
+        val bfCy = h * 0.16f + bobPx * 0.85f
+        val bfW = w * 0.34f * wingFlap
+        val bfH = h * 0.22f
+
+        val bfUpperBrush = Brush.linearGradient(
+            colors = listOf(Color(0xFF38E8D3), Color(0xFFEA8B55), Color(0xFFFFD38C)),
+            start = Offset(bfCx - bfW / 2f, bfCy - bfH / 2f),
+            end = Offset(bfCx + bfW / 2f, bfCy + bfH / 2f)
+        )
+        val bfLowerBrush = Brush.linearGradient(
+            colors = listOf(Color(0xFFF07B84), Color(0xFFE58454), Color(0xFF2DD4BF)),
+            start = Offset(bfCx - bfW / 2f, bfCy + bfH / 2f),
+            end = Offset(bfCx + bfW / 2f, bfCy - bfH / 2f)
+        )
+
+        rotate(-10f, pivot = Offset(bfCx, bfCy)) {
+            val lUp = Path().apply {
+                moveTo(bfCx, bfCy)
+                cubicTo(bfCx - bfW * 0.22f, bfCy - bfH * 0.75f, bfCx - bfW * 0.62f, bfCy - bfH * 0.45f, bfCx - bfW * 0.46f, bfCy + bfH * 0.04f)
+                close()
+            }
+            val rUp = Path().apply {
+                moveTo(bfCx, bfCy)
+                cubicTo(bfCx + bfW * 0.22f, bfCy - bfH * 0.75f, bfCx + bfW * 0.62f, bfCy - bfH * 0.45f, bfCx + bfW * 0.46f, bfCy + bfH * 0.04f)
+                close()
+            }
+            val lLow = Path().apply {
+                moveTo(bfCx, bfCy + bfH * 0.04f)
+                cubicTo(bfCx - bfW * 0.45f, bfCy + bfH * 0.10f, bfCx - bfW * 0.32f, bfCy + bfH * 0.56f, bfCx - bfW * 0.10f, bfCy + bfH * 0.44f)
+                close()
+            }
+            val rLow = Path().apply {
+                moveTo(bfCx, bfCy + bfH * 0.04f)
+                cubicTo(bfCx + bfW * 0.45f, bfCy + bfH * 0.10f, bfCx + bfW * 0.32f, bfCy + bfH * 0.56f, bfCx + bfW * 0.10f, bfCy + bfH * 0.44f)
+                close()
+            }
+            drawPath(lLow, brush = bfLowerBrush)
+            drawPath(rLow, brush = bfLowerBrush)
+            drawPath(lUp, brush = bfUpperBrush)
+            drawPath(rUp, brush = bfUpperBrush)
+            // Butterfly luminous body & tiny sparkles
+            drawLine(
+                color = Color(0xFFFFE4C4),
+                start = Offset(bfCx, bfCy - bfH * 0.28f),
+                end = Offset(bfCx, bfCy + bfH * 0.34f),
+                strokeWidth = 2.dp.toPx(),
+                cap = StrokeCap.Round
+            )
+        }
+        // Sparkle dots near butterfly wings
+        drawCircle(color = Color(0xDDFFF3B0), radius = 1.8.dp.toPx(), center = Offset(w * 0.30f, h * 0.13f + bobPx * 0.5f))
+        drawCircle(color = Color(0xCC5CEAD8), radius = 1.5.dp.toPx(), center = Offset(w * 0.74f, h * 0.18f - bobPx * 0.5f))
+    }
+}
+
+/**
+ * Unified Hedi Bank top page header inspired directly by the Home screen's iconic header:
+ * Features a signature Hedi Bank emblem (Cat Paw, Cat Paw with Pencil, or Iridescent Butterfly),
+ * expressive title & subtitle, warm sunset-copper accent underline, and optional trailing actions.
+ */
+@Composable
+fun HediBrandPageHeader(
+    title: String,
+    subtitle: String,
+    modifier: Modifier = Modifier,
+    onBack: (() -> Unit)? = null,
+    backTestTag: String? = null,
+    badgeContent: @Composable () -> Unit = {
+        BlendedCatPawBadge(size = 44.dp, showCatEars = true)
+    },
+    trailingContent: (@Composable () -> Unit)? = null
+) {
+    val isDark = LocalPildarColors.current.isDark
+    val accentLineBrush = Brush.horizontalGradient(
+        colors = listOf(
+            MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.75f else 0.85f),
+            MaterialTheme.colorScheme.tertiary.copy(alpha = 0.55f),
+            MaterialTheme.colorScheme.secondary.copy(alpha = 0.45f),
+            Color.Transparent
+        )
+    )
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f)
+            ) {
+                if (onBack != null) {
+                    IconButton(
+                        onClick = onBack,
+                        modifier = Modifier
+                            .size(38.dp)
+                            .let { m -> if (backTestTag != null) m.then(Modifier.testTag(backTestTag)) else m }
+                    ) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "بازگشت")
+                    }
+                }
+                badgeContent()
+                Spacer(modifier = Modifier.width(11.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            if (trailingContent != null) {
+                Spacer(modifier = Modifier.width(8.dp))
+                trailingContent()
+            }
+        }
+
+        // Delicate Hedi Bank sunset copper-to-turquoise horizon rim line
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(2.dp)
+                .clip(RoundedCornerShape(999.dp))
+                .background(accentLineBrush)
+        )
     }
 }

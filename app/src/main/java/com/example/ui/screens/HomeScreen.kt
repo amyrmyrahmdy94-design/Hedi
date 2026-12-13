@@ -79,6 +79,7 @@ import com.example.ui.components.BlendedCatPawVectorIcon
 import com.example.ui.components.BudgetProgressItem
 import com.example.ui.components.CashflowDonutChartCard
 import com.example.ui.components.CatEarsPairDecoration
+import com.example.ui.components.CatPawWithPencilIcon
 import com.example.ui.components.CategoryIconBadge
 import com.example.ui.components.CuteFishSilhouetteIcon
 import com.example.ui.components.CutePlayfulKittenArt
@@ -93,6 +94,7 @@ import com.example.ui.components.SoftButterflyWatermark
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Shadow
 import com.example.ui.theme.AmberBadgeBgDark
+import com.example.ui.theme.AmberBadgeBgLight
 import com.example.ui.theme.CatSearchCopperEarBorder
 import com.example.ui.theme.CatSearchCopperEarFill
 import com.example.ui.theme.CatSearchEarBorder
@@ -102,7 +104,10 @@ import com.example.ui.theme.CatSearchGradientMid
 import com.example.ui.theme.CatSearchGradientStart
 import com.example.ui.theme.CatSearchOrangeBadge
 import com.example.ui.theme.FeaturedCopperBorderDark
+import com.example.ui.theme.FeaturedCopperBorderLight
 import com.example.ui.theme.FeaturedCopperCardDark
+import com.example.ui.theme.FeaturedCopperCardLight
+import com.example.ui.theme.RoseBadgeBgLight
 import com.example.ui.theme.FeaturedCopperCardDarkEnd
 import com.example.ui.theme.LocalPildarColors
 import com.example.ui.theme.RoseAccentDark
@@ -189,13 +194,25 @@ fun HomeScreen(
                     }
 
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        // Rounded-square paw-stamped sparkle action button (matching mockup)
+                        // Rounded-square paw-stamped sparkle action button (lush in both Light & Dark)
                         Box(
                             modifier = Modifier
                                 .size(44.dp)
                                 .clip(RoundedCornerShape(14.dp))
-                                .background(MaterialTheme.colorScheme.surface)
-                                .border(1.1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
+                                .background(
+                                    if (isDark) MaterialTheme.colorScheme.surface
+                                    else Color(0xFFFFF4EA)
+                                )
+                                .border(
+                                    1.25.dp,
+                                    Brush.linearGradient(
+                                        listOf(
+                                            MaterialTheme.colorScheme.primary.copy(alpha = 0.72f),
+                                            MaterialTheme.colorScheme.tertiary.copy(alpha = 0.55f)
+                                        )
+                                    ),
+                                    RoundedCornerShape(14.dp)
+                                )
                                 .clickable { onTriggerFunnyMessage() }
                                 .testTag("sparkle_funny_button"),
                             contentAlignment = Alignment.Center
@@ -208,7 +225,7 @@ fun HomeScreen(
                             )
                             BlendedCatPawVectorIcon(
                                 size = 10.dp,
-                                tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
+                                tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.50f),
                                 modifier = Modifier
                                     .align(Alignment.BottomEnd)
                                     .padding(4.dp)
@@ -220,8 +237,15 @@ fun HomeScreen(
                             modifier = Modifier
                                 .size(44.dp)
                                 .clip(RoundedCornerShape(14.dp))
-                                .background(MaterialTheme.colorScheme.surface)
-                                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(14.dp))
+                                .background(
+                                    if (isDark) MaterialTheme.colorScheme.surface
+                                    else Color(0xFFFFF7F0)
+                                )
+                                .border(
+                                    1.2.dp,
+                                    MaterialTheme.colorScheme.outline.copy(alpha = if (isDark) 0.7f else 0.85f),
+                                    RoundedCornerShape(14.dp)
+                                )
                                 .clickable { onTogglePrivacy() }
                                 .testTag("toggle_privacy_button"),
                             contentAlignment = Alignment.Center
@@ -234,7 +258,7 @@ fun HomeScreen(
                             )
                             BlendedCatPawVectorIcon(
                                 size = 10.dp,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                                tint = MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.4f else 0.48f),
                                 modifier = Modifier
                                     .align(Alignment.BottomEnd)
                                     .padding(4.dp)
@@ -503,9 +527,9 @@ fun HomeScreen(
                     // Featured Copper Cat-Ear Bento Card — Notes & Tasks with Beautiful Butterfly + Cat Paw!
                     Box(modifier = Modifier.weight(1f)) {
                         CatEarsPairDecoration(
-                            earFillColor = if (isDark) FeaturedCopperCardDark else MaterialTheme.colorScheme.primaryContainer,
-                            innerEarColor = if (isDark) Color(0xFF3E190B) else MaterialTheme.colorScheme.primary.copy(alpha = 0.25f),
-                            borderColor = if (isDark) FeaturedCopperBorderDark else MaterialTheme.colorScheme.primary,
+                            earFillColor = if (isDark) FeaturedCopperCardDark else FeaturedCopperCardLight,
+                            innerEarColor = if (isDark) Color(0xFF3E190B) else Color(0xFFE7A078),
+                            borderColor = if (isDark) FeaturedCopperBorderDark else FeaturedCopperBorderLight,
                             width = 40.dp,
                             height = 12.dp,
                             modifier = Modifier
@@ -513,9 +537,9 @@ fun HomeScreen(
                                 .padding(start = 12.dp)
                         )
                         CatEarsPairDecoration(
-                            earFillColor = if (isDark) FeaturedCopperCardDark else MaterialTheme.colorScheme.primaryContainer,
-                            innerEarColor = if (isDark) Color(0xFF3E190B) else MaterialTheme.colorScheme.primary.copy(alpha = 0.25f),
-                            borderColor = if (isDark) FeaturedCopperBorderDark else MaterialTheme.colorScheme.primary,
+                            earFillColor = if (isDark) FeaturedCopperCardDark else FeaturedCopperCardLight,
+                            innerEarColor = if (isDark) Color(0xFF3E190B) else Color(0xFFE7A078),
+                            borderColor = if (isDark) FeaturedCopperBorderDark else FeaturedCopperBorderLight,
                             width = 40.dp,
                             height = 12.dp,
                             modifier = Modifier
@@ -529,9 +553,9 @@ fun HomeScreen(
                             } else {
                                 "موضوع دلخواه و چک‌لیست"
                             },
-                            containerColor = if (isDark) FeaturedCopperCardDark else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
-                            borderColor = if (isDark) FeaturedCopperBorderDark else MaterialTheme.colorScheme.primary.copy(alpha = 0.55f),
-                            badgeBgColor = if (isDark) Color(0xFF77371D) else MaterialTheme.colorScheme.primary.copy(alpha = 0.18f),
+                            containerColor = if (isDark) FeaturedCopperCardDark else FeaturedCopperCardLight,
+                            borderColor = if (isDark) FeaturedCopperBorderDark else FeaturedCopperBorderLight,
+                            badgeBgColor = if (isDark) Color(0xFF77371D) else Color(0xFF6B3117),
                             onClick = onOpenTasks,
                             iconContent = {
                                 BeautifulButterflyIcon(size = 28.dp)
@@ -539,7 +563,7 @@ fun HomeScreen(
                             cornerDecoration = {
                                 BlendedCatPawVectorIcon(
                                     size = 22.dp,
-                                    tint = Color(0x66FFDCC2),
+                                    tint = if (isDark) Color(0x66FFDCC2) else Color(0x55B54D22),
                                     rotationDeg = -18f,
                                     modifier = Modifier
                                         .align(Alignment.TopEnd)
@@ -547,7 +571,7 @@ fun HomeScreen(
                                 )
                                 SoftButterflyWatermark(
                                     size = 20.dp,
-                                    tint = Color(0x45FFE2C8),
+                                    tint = if (isDark) Color(0x45FFE2C8) else Color(0x40B54D22),
                                     rotationDeg = 18f,
                                     modifier = Modifier
                                         .align(Alignment.BottomEnd)
@@ -570,13 +594,13 @@ fun HomeScreen(
                             "کاوشگر قیمت و سبد خرید"
                         },
                         icon = Icons.Rounded.ShoppingBag,
-                        iconTint = Color(0xFFE58454),
-                        badgeBgColor = if (isDark) Color(0xFF342219) else MaterialTheme.colorScheme.secondaryContainer,
+                        iconTint = if (isDark) Color(0xFFE58454) else MaterialTheme.colorScheme.primary,
+                        badgeBgColor = if (isDark) Color(0xFF342219) else MaterialTheme.colorScheme.primaryContainer,
                         onClick = onOpenPriceExplorer,
                         cornerDecoration = {
                             BlendedCatPawVectorIcon(
                                 size = 14.dp,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.22f),
+                                tint = MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.24f else 0.26f),
                                 rotationDeg = 16f,
                                 modifier = Modifier
                                     .align(Alignment.TopEnd)
@@ -601,18 +625,21 @@ fun HomeScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    // Bottom-Start Card — Financial Goals with Amber Badge & Subtle Paw
-                    BentoIconCard(
+                    // Bottom-Start Card — Financial Goals with Cat Paw Holding a Pencil Emblem!
+                    BentoCustomCard(
                         title = "اهداف مالی",
                         subtitle = "${PersianFormatters.formatDigits(state.goals.size.toString(), settings.usePersianDigits)} هدف پس‌انداز",
-                        icon = Icons.Rounded.Flag,
-                        iconTint = MaterialTheme.colorScheme.tertiary,
-                        badgeBgColor = if (isDark) AmberBadgeBgDark else MaterialTheme.colorScheme.tertiaryContainer,
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        borderColor = MaterialTheme.colorScheme.outlineVariant,
+                        badgeBgColor = if (isDark) AmberBadgeBgDark else AmberBadgeBgLight,
                         onClick = onQuickAddGoal,
+                        iconContent = {
+                            CatPawWithPencilIcon(size = 30.dp)
+                        },
                         cornerDecoration = {
                             BlendedCatPawVectorIcon(
                                 size = 15.dp,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.25f),
+                                tint = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.26f),
                                 rotationDeg = -14f,
                                 modifier = Modifier
                                     .align(Alignment.TopEnd)
@@ -627,8 +654,8 @@ fun HomeScreen(
                         title = "آمار و هزینه‌ها",
                         subtitle = "${PersianFormatters.formatDigits(state.budgetStatuses.size.toString(), settings.usePersianDigits)} بودجه و نمودار زنده",
                         icon = Icons.Rounded.BarChart,
-                        iconTint = Color(0xFFE58454),
-                        badgeBgColor = if (isDark) RoseBadgeBgDark else MaterialTheme.colorScheme.errorContainer,
+                        iconTint = if (isDark) Color(0xFFE58454) else MaterialTheme.colorScheme.error,
+                        badgeBgColor = if (isDark) RoseBadgeBgDark else RoseBadgeBgLight,
                         onClick = onOpenAnalytics,
                         cornerDecoration = {
                             CuteFishSilhouetteIcon(

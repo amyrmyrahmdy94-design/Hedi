@@ -26,11 +26,14 @@ import com.example.data.local.TrackedProductEntity
 import com.example.data.local.TransactionEntity
 import com.example.data.local.UserSettings
 import com.example.data.model.AppThemeMode
+import com.example.data.model.PaymentMethod
 import com.example.data.model.PriceReliability
+import com.example.data.model.TransactionCategory
 import com.example.data.model.TransactionType
 import com.example.data.price.PriceSyncResult
 import com.example.data.repository.PildarRepository
 import com.example.data.repository.TaskWithSubtasks
+import java.util.Calendar
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -58,7 +61,8 @@ data class PildarUiState(
     val dueRecurringCount: Int = 0,
     val funnyMessage: String? = null,
     val statusSnackbar: String? = null,
-    val isSyncingPrices: Boolean = false
+    val isSyncingPrices: Boolean = false,
+    val isSettingsLoaded: Boolean = false
 )
 
 class PildarViewModel(application: Application) : AndroidViewModel(application) {
@@ -157,7 +161,8 @@ class PildarViewModel(application: Application) : AndroidViewModel(application) 
             dueRecurringCount = dueRecurringCount,
             funnyMessage = if (core.settings.funnyMessagesEnabled) extra.funnyMessage else null,
             statusSnackbar = extra.snackbar,
-            isSyncingPrices = extra.isSyncing
+            isSyncingPrices = extra.isSyncing,
+            isSettingsLoaded = true
         )
     }.stateIn(
         scope = viewModelScope,
@@ -228,6 +233,54 @@ class PildarViewModel(application: Application) : AndroidViewModel(application) 
     fun triggerRandomFunnyPreview() {
         val state = uiState.value
         funnyMessageFlow.value = FunnyMessages.pickForBalance(state.overallSummary.currentBalance)
+    }
+
+    // --- First-Launch Starting Balance Onboarding ---
+
+    fun completeInitialBalanceOnboarding(
+        amountToman: Long,
+        paymentMethod: PaymentMethod = PaymentMethod.BANK_CARD
+    ) {
+        viewModelScope.launch {
+            val cleanAmount = amountToman.coerceAtLeast(0L)
+            if (cleanAmount > 0L) {
+                val now = System.currentTimeMillis()
+                val cal = Calendar.getInstance().apply { timeInMillis = now }
+                val timeText = "%02d:%02d".format(
+                    cal.get(Calendar.HOUR_OF_DAY),
+                    cal.get(Calendar.MINUTE)
+                )
+                repository.addTransaction(
+                    TransactionEntity(
+                        type = TransactionType.INCOME.name,
+                        amountToman = cleanAmount,
+                        title = "موجودی اولیه",
+                        description = "مبلغ اولیه ثبت‌شده هنگام شروع کار با Hedi Bank",
+                        categoryKey = TransactionCategory.OTHER_INCOME.key,
+                        timestampMillis = now,
+                        timeText = timeText,
+                        paymentMethod = paymentMethod.name,
+                        notes = ""
+                    )
+                )
+            }
+            repository.setInitialBalanceOnboardingDone(true)
+            val currentSettings = repository.settingsFlow.first()
+            if (cleanAmount > 0L && currentSettings.funnyMessagesEnabled) {
+                funnyMessageFlow.value = FunnyMessages.pick(FunnyEvent.INCOME_ADDED)
+            }
+            statusSnackbarFlow.value = if (cleanAmount > 0L) {
+                "موجودی اولیه با موفقیت در حساب Hedi Bank ثبت شد"
+            } else {
+                "خوش آمدید! هر زمان خواستید می‌توانید موجودی یا تراکنش ثبت کنید"
+            }
+        }
+    }
+
+    fun skipInitialBalanceOnboarding() {
+        viewModelScope.launch {
+            repository.setInitialBalanceOnboardingDone(true)
+        }
     }
 
     // --- Transactions ---
