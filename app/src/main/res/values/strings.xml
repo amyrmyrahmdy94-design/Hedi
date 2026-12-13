@@ -1,0 +1,27 @@
+<resources>
+    <string name="app_name">Hedi Bank</string>
+    <string name="app_english_name">Hedi Bank</string>
+    <string name="app_slogan">Hedi Bank؛ پولاتو جمع کن، قبل از اینکه جمع‌ت کنن!</string>
+
+    <!-- Bottom Navigation -->
+    <string name="nav_home">خانه</string>
+    <string name="nav_transactions">تراکنش‌ها</string>
+    <string name="nav_analytics">آمار و گزارش</string>
+    <string name="nav_goals">اهداف مالی</string>
+    <string name="nav_settings">تنظیمات</string>
+
+    <!-- Actions & Common -->
+    <string name="action_add_income">ثبت درآمد</string>
+    <string name="action_add_expense">ثبت هزینه</string>
+    <string name="action_transfer">انتقال وجه</string>
+    <string name="action_add_goal">افزودن هدف مالی</string>
+    <string name="action_price_explorer">با پولم چی می‌تونم بخرم؟</string>
+    <string name="action_save">ذخیره</string>
+    <string name="action_cancel">انصراف</string>
+    <string name="action_delete">حذف</string>
+    <string name="action_edit">ویرایش</string>
+    <string name="currency_toman">تومان</string>
+    <string name="currency_rial">ریال</string>
+    <string name="notification_channel_name">هشدارها و یادآورهای پیلدار</string>
+    <string name="notification_channel_desc">یادآوری اهداف مالی، هشدار بودجه، تراکنش‌های دوره‌ای و تغییر قیمت کالاها</string>
+</resources>

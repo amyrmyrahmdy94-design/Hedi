@@ -1,0 +1,6 @@
+{
+  "name": "Hedi Bank",
+  "description": "Hedi Bank — مدیریت مالی شخصی، ثبت درآمد و هزینه به تومان با تقویم شمسی، نمودارهای تعاملی، یادداشت‌ها و چک‌لیست کارها و کاوشگر قیمت کالا",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
