@@ -15,9 +15,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         RecurringTransactionEntity::class,
         TrackedProductEntity::class,
         TaskEntity::class,
-        SubtaskEntity::class
+        SubtaskEntity::class,
+        StudyClassEntity::class
     ],
-    version = 2,
+    version = 4,
     exportSchema = false
 )
 abstract class PildarDatabase : RoomDatabase() {
@@ -27,6 +28,7 @@ abstract class PildarDatabase : RoomDatabase() {
     abstract fun recurringTransactionDao(): RecurringTransactionDao
     abstract fun trackedProductDao(): TrackedProductDao
     abstract fun taskDao(): TaskDao
+    abstract fun studyClassDao(): StudyClassDao
 
     companion object {
         @Volatile
@@ -62,6 +64,32 @@ abstract class PildarDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `tasks` ADD COLUMN `colorTag` TEXT NOT NULL DEFAULT 'copper'")
+            }
+        }
+
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `study_classes` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `title` TEXT NOT NULL,
+                        `dayOfWeek` INTEGER NOT NULL,
+                        `startTime` TEXT NOT NULL,
+                        `endTime` TEXT NOT NULL,
+                        `location` TEXT NOT NULL,
+                        `instructor` TEXT NOT NULL,
+                        `colorTag` TEXT NOT NULL,
+                        `createdAtMillis` INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         fun getInstance(context: Context): PildarDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -69,7 +97,7 @@ abstract class PildarDatabase : RoomDatabase() {
                     PildarDatabase::class.java,
                     "pildar_finance.db"
                 )
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                     .fallbackToDestructiveMigration(false)
                     .build()
                     .also { INSTANCE = it }

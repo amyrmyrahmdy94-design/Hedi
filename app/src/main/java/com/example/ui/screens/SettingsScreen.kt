@@ -4,8 +4,13 @@ import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -18,24 +23,31 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Backup
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Mood
 import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.OpenInBrowser
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PrivacyTip
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Storefront
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -50,18 +62,29 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.BuildConfig
+import com.example.core.AppUpdateInfo
+import com.example.core.AppUpdateManager
+import com.example.core.AppUpdateUiState
 import com.example.core.NotificationHelper
+import com.example.core.PersianFormatters
+import com.example.data.model.AppAccentPalette
 import com.example.data.model.AppThemeMode
 import com.example.data.model.IranianCities
 import com.example.ui.components.BlendedCatPawBadge
 import com.example.ui.components.HediBrandPageHeader
 import com.example.ui.components.PildarCard
 import com.example.viewmodel.PildarUiState
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -70,6 +93,7 @@ import kotlinx.coroutines.withContext
 fun SettingsScreen(
     state: PildarUiState,
     onSetThemeMode: (AppThemeMode) -> Unit,
+    onSetAccentPalette: (AppAccentPalette) -> Unit = {},
     onSetFunnyMessages: (Boolean) -> Unit,
     onPreviewFunnyMessage: () -> Unit,
     onSetShowRial: (Boolean) -> Unit,
@@ -87,6 +111,11 @@ fun SettingsScreen(
     onRestoreBackupJson: (String) -> Unit,
     onExportCsvReport: suspend () -> String,
     onResetAllData: () -> Unit,
+    onCheckForUpdate: () -> Unit = {},
+    onDownloadAndInstallUpdate: (AppUpdateInfo) -> Unit = {},
+    onInstallDownloadedApk: (AppUpdateInfo, File) -> Unit = { _, _ -> },
+    onOpenUpdateReleasePage: (String) -> Unit = {},
+    onSaveUpdateGithubRepo: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -95,8 +124,12 @@ fun SettingsScreen(
 
     var showResetConfirmDialog by remember { mutableStateOf(false) }
     var showAboutDialog by remember { mutableStateOf(false) }
+    var showRepoConfigDialog by remember { mutableStateOf(false) }
     var providerUrlInput by remember(settings.authorizedPriceProviderUrl) {
         mutableStateOf(settings.authorizedPriceProviderUrl)
+    }
+    var repoInput by remember(settings.updateGithubRepo) {
+        mutableStateOf(settings.updateGithubRepo.ifBlank { BuildConfig.UPDATE_GITHUB_REPO })
     }
     var localFeedback by remember { mutableStateOf<String?>(null) }
 
@@ -195,9 +228,9 @@ fun SettingsScreen(
             }
         }
 
-        // Theme Settings
+        // Theme Settings & Accent Palette Personalization
         item {
-            SettingsSectionCard(title = "ظاهر و تم برنامه", icon = Icons.Rounded.Palette) {
+            SettingsSectionCard(title = "ظاهر، تم و پالت رنگی", icon = Icons.Rounded.Palette) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -211,6 +244,73 @@ fun SettingsScreen(
                                 .weight(1f)
                                 .testTag("theme_mode_${mode.name.lowercase()}")
                         )
+                    }
+                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Text(
+                    text = "انتخاب پالت رنگی اختصاصی برنامه",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    AppAccentPalette.entries.forEach { palette ->
+                        val selected = settings.accentPalette == palette
+                        Column(
+                            modifier = Modifier
+                                .width(82.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(
+                                    if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f)
+                                    else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                                )
+                                .border(
+                                    BorderStroke(
+                                        width = if (selected) 1.5.dp else 1.dp,
+                                        color = if (selected) Color(palette.primaryHex) else MaterialTheme.colorScheme.outlineVariant
+                                    ),
+                                    RoundedCornerShape(14.dp)
+                                )
+                                .clickable { onSetAccentPalette(palette) }
+                                .padding(vertical = 9.dp, horizontal = 4.dp)
+                                .testTag("accent_palette_${palette.name.lowercase()}"),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(30.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        Brush.linearGradient(
+                                            colors = listOf(Color(palette.primaryHex), Color(palette.secondaryHex))
+                                        )
+                                    )
+                                    .border(1.5.dp, Color.White.copy(alpha = 0.65f), CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (selected) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Check,
+                                        contentDescription = palette.titleFa,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            }
+                            Text(
+                                text = palette.titleFa,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 }
             }
@@ -439,6 +539,168 @@ fun SettingsScreen(
             }
         }
 
+        // App Version & In-App Self-Updater (Private GitHub Releases)
+        item {
+            val effectiveRepo = AppUpdateManager.resolveEffectiveRepo(settings.updateGithubRepo)
+            val versionLabel = PersianFormatters.formatDigits(BuildConfig.VERSION_NAME, settings.usePersianDigits)
+            val buildLabel = PersianFormatters.formatDigits(BuildConfig.VERSION_CODE.toString(), settings.usePersianDigits)
+            val uState = state.updateState
+
+            SettingsSectionCard(title = "نسخه و به‌روزرسانی برنامه", icon = Icons.Rounded.SystemUpdate) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = "نسخه فعلی: $versionLabel (ساخت $buildLabel)",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = if (effectiveRepo.isNotEmpty()) "منبع آپدیت: $effectiveRepo" else "منبع آپدیت هنوز تنظیم نشده",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    when (uState) {
+                        is AppUpdateUiState.UpdateAvailable -> {
+                            Text(
+                                text = "آپدیت جدید!",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        is AppUpdateUiState.UpToDate -> {
+                            Text(
+                                text = "به‌روز است",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.secondary
+                            )
+                        }
+                        else -> Unit
+                    }
+                }
+
+                when (uState) {
+                    is AppUpdateUiState.Checking -> {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                            Text("در حال بررسی نسخه جدید...", style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                    is AppUpdateUiState.UpdateAvailable -> {
+                        if (uState.info.releaseNotes.isNotBlank()) {
+                            Text(
+                                text = uState.info.releaseNotes,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Button(
+                            onClick = { onDownloadAndInstallUpdate(uState.info) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("download_install_update_button")
+                        ) {
+                            Icon(Icons.Rounded.SystemUpdate, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("آپدیت به نسخه ${uState.info.versionName}")
+                        }
+                        if (uState.info.releasePageUrl.isNotBlank()) {
+                            TextButton(
+                                onClick = { onOpenUpdateReleasePage(uState.info.releasePageUrl) },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Icon(Icons.Rounded.OpenInBrowser, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("باز کردن صفحه دانلود در مرورگر", style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                    }
+                    is AppUpdateUiState.Downloading -> {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(
+                                text = "در حال دانلود نسخه ${uState.info.versionName} (${PersianFormatters.formatDigits(uState.progressPercent.toString(), settings.usePersianDigits)}٪)",
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.Medium
+                            )
+                            LinearProgressIndicator(
+                                progress = { (uState.progressPercent / 100f).coerceIn(0f, 1f) },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(7.dp)
+                                    .clip(RoundedCornerShape(999.dp))
+                            )
+                        }
+                    }
+                    is AppUpdateUiState.ReadyToInstall -> {
+                        Button(
+                            onClick = { onInstallDownloadedApk(uState.info, uState.apkFile) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("install_downloaded_update_button")
+                        ) {
+                            Icon(Icons.Rounded.SystemUpdate, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("نصب نسخه ${uState.info.versionName}")
+                        }
+                    }
+                    is AppUpdateUiState.Error -> {
+                        Text(
+                            text = uState.messageFa,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                    is AppUpdateUiState.NotConfigured -> {
+                        Text(
+                            text = "برای بررسی خودکار آپدیت، یک‌بار پروژه را از GitHub Actions بیلد کنید یا آدرس ریپو را دستی وارد کنید.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    else -> Unit
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = onCheckForUpdate,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("check_update_button")
+                    ) {
+                        Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("بررسی آپدیت", style = MaterialTheme.typography.labelSmall)
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            repoInput = settings.updateGithubRepo.ifBlank { BuildConfig.UPDATE_GITHUB_REPO }
+                            showRepoConfigDialog = true
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("configure_update_repo_button")
+                    ) {
+                        Text("تنظیم ریپو", style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+            }
+        }
+
         item { Spacer(modifier = Modifier.height(20.dp)) }
     }
 
@@ -480,7 +742,7 @@ fun SettingsScreen(
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "نسخه ۱.۰ — اپلیکیشن مدیریت مالی شخصی و دفتر یادداشت و چک‌لیست با تقویم هجری شمسی، واحد تومان، نمودارهای تعاملی، بودجه‌بندی هوشمند، اهداف پس‌انداز و کاوشگر قیمت کالا.",
+                        text = "نسخه ${PersianFormatters.formatDigits(BuildConfig.VERSION_NAME, settings.usePersianDigits)} — اپلیکیشن مدیریت مالی شخصی و دفتر یادداشت و چک‌لیست با تقویم هجری شمسی، واحد تومان، نمودارهای تعاملی، بودجه‌بندی هوشمند، اهداف پس‌انداز و کاوشگر قیمت کالا.",
                         style = MaterialTheme.typography.bodySmall
                     )
                     Text(
@@ -492,6 +754,45 @@ fun SettingsScreen(
             },
             confirmButton = {
                 Button(onClick = { showAboutDialog = false }) { Text("عالی") }
+            }
+        )
+    }
+
+    if (showRepoConfigDialog) {
+        AlertDialog(
+            onDismissRequest = { showRepoConfigDialog = false },
+            title = { Text("آدرس ریپوی GitHub آپدیت") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "اگر خروجی Release را از GitHub Actions می‌سازید این مقدار خودکار پر می‌شود؛ برای تغییر یا تنظیم دستی، نام ریپو را به شکل username/repo وارد کنید.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedTextField(
+                        value = repoInput,
+                        onValueChange = { repoInput = it },
+                        singleLine = true,
+                        label = { Text("مثال: username/hedi-bank") },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("update_repo_input")
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showRepoConfigDialog = false
+                        onSaveUpdateGithubRepo(repoInput)
+                    },
+                    modifier = Modifier.testTag("save_update_repo_button")
+                ) {
+                    Text("ذخیره و بررسی")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRepoConfigDialog = false }) { Text("انصراف") }
             }
         )
     }

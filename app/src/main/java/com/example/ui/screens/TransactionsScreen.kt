@@ -19,6 +19,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
@@ -90,6 +91,7 @@ fun TransactionsScreen(
     onAddRecurring: (TransactionType, Long, String, String, String, Int, Long) -> Unit,
     onExecuteRecurring: (RecurringTransactionEntity) -> Unit,
     onDeleteRecurring: (RecurringTransactionEntity) -> Unit,
+    onOpenCalendar: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val settings = state.settings
@@ -172,6 +174,16 @@ fun TransactionsScreen(
                                 Text("دوره‌ای (${PersianFormatters.formatDigits(state.recurringItems.size.toString(), settings.usePersianDigits)})", style = MaterialTheme.typography.labelSmall)
                             }
                             Spacer(modifier = Modifier.width(4.dp))
+                            IconButton(
+                                onClick = onOpenCalendar,
+                                modifier = Modifier.testTag("transactions_open_calendar_button")
+                            ) {
+                                Icon(
+                                    Icons.Rounded.CalendarMonth,
+                                    contentDescription = "نمای تقویم شمسی",
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
                             Box {
                                 IconButton(
                                     onClick = { sortMenuExpanded = true },

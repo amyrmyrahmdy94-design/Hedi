@@ -5,6 +5,7 @@ import com.example.core.PersianFormatters
 import com.example.data.local.BudgetEntity
 import com.example.data.local.FinancialGoalEntity
 import com.example.data.local.RecurringTransactionEntity
+import com.example.data.local.StudyClassEntity
 import com.example.data.local.SubtaskEntity
 import com.example.data.local.TaskEntity
 import com.example.data.local.TrackedProductEntity
@@ -22,14 +23,15 @@ data class TaskBackupItem(
 )
 
 data class PildarBackupPayload(
-    val version: Int = 2,
+    val version: Int = 3,
     val exportedAtMillis: Long = System.currentTimeMillis(),
     val transactions: List<TransactionEntity>,
     val budgets: List<BudgetEntity>,
     val goals: List<FinancialGoalEntity>,
     val recurring: List<RecurringTransactionEntity>,
     val products: List<TrackedProductEntity>,
-    val tasks: List<TaskBackupItem> = emptyList()
+    val tasks: List<TaskBackupItem> = emptyList(),
+    val studyClasses: List<StudyClassEntity> = emptyList()
 )
 
 object BackupManager {
@@ -124,6 +126,7 @@ object BackupManager {
                     if (item.task.reminderAtMillis != null) put("reminderAtMillis", item.task.reminderAtMillis)
                     put("isExpanded", item.task.isExpanded)
                     put("createdAtMillis", item.task.createdAtMillis)
+                    put("colorTag", item.task.colorTag)
                     put("subtasks", JSONArray().apply {
                         item.subtasks.forEach { st ->
                             put(JSONObject().apply {
@@ -133,6 +136,21 @@ object BackupManager {
                             })
                         }
                     })
+                })
+            }
+        })
+
+        root.put("studyClasses", JSONArray().apply {
+            payload.studyClasses.forEach { sc ->
+                put(JSONObject().apply {
+                    put("title", sc.title)
+                    put("dayOfWeek", sc.dayOfWeek)
+                    put("startTime", sc.startTime)
+                    put("endTime", sc.endTime)
+                    put("location", sc.location)
+                    put("instructor", sc.instructor)
+                    put("colorTag", sc.colorTag)
+                    put("createdAtMillis", sc.createdAtMillis)
                 })
             }
         })
@@ -246,7 +264,8 @@ object BackupManager {
                     isCompleted = o.optBoolean("isCompleted", false),
                     reminderAtMillis = if (o.has("reminderAtMillis") && !o.isNull("reminderAtMillis")) o.optLong("reminderAtMillis") else null,
                     isExpanded = o.optBoolean("isExpanded", true),
-                    createdAtMillis = o.optLong("createdAtMillis", System.currentTimeMillis())
+                    createdAtMillis = o.optLong("createdAtMillis", System.currentTimeMillis()),
+                    colorTag = o.optString("colorTag", "copper")
                 )
                 val subs = mutableListOf<SubtaskEntity>()
                 val stArr = o.optJSONArray("subtasks") ?: JSONArray()
@@ -264,6 +283,24 @@ object BackupManager {
                 taskList.add(TaskBackupItem(task = task, subtasks = subs))
             }
 
+            val studyClassList = mutableListOf<StudyClassEntity>()
+            val scArr = root.optJSONArray("studyClasses") ?: JSONArray()
+            for (i in 0 until scArr.length()) {
+                val o = scArr.getJSONObject(i)
+                studyClassList.add(
+                    StudyClassEntity(
+                        title = o.optString("title", "درس"),
+                        dayOfWeek = o.optInt("dayOfWeek", 0).coerceIn(0, 6),
+                        startTime = o.optString("startTime", "08:00"),
+                        endTime = o.optString("endTime", "09:30"),
+                        location = o.optString("location", ""),
+                        instructor = o.optString("instructor", ""),
+                        colorTag = o.optString("colorTag", "study"),
+                        createdAtMillis = o.optLong("createdAtMillis", System.currentTimeMillis())
+                    )
+                )
+            }
+
             PildarBackupPayload(
                 version = root.optInt("version", 1),
                 exportedAtMillis = root.optLong("exportedAtMillis", System.currentTimeMillis()),
@@ -272,7 +309,8 @@ object BackupManager {
                 goals = goalList,
                 recurring = recList,
                 products = prodList,
-                tasks = taskList
+                tasks = taskList,
+                studyClasses = studyClassList
             )
         }
     }

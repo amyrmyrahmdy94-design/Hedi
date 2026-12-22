@@ -31,6 +31,7 @@ import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Calculate
+import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.CalendarToday
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.NotificationsActive
@@ -38,6 +39,7 @@ import androidx.compose.material.icons.rounded.PieChart
 import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.ShoppingBag
+import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
@@ -91,6 +93,7 @@ import com.example.ui.components.HediSectionHeader
 import com.example.ui.components.IridescentButterflyBadge
 import com.example.ui.components.PildarCard
 import com.example.ui.components.SoftButterflyWatermark
+import com.example.ui.components.rememberSampledImageBitmap
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Shadow
 import com.example.ui.theme.AmberBadgeBgDark
@@ -125,6 +128,8 @@ fun HomeScreen(
     onOpenCalculator: () -> Unit,
     onOpenTransactions: () -> Unit,
     onOpenAnalytics: () -> Unit,
+    onOpenStudyHub: () -> Unit,
+    onOpenJalaliCalendar: () -> Unit,
     onTransactionClick: (TransactionEntity) -> Unit,
     onUpdateCashOnHand: (Long) -> Unit,
     onTogglePrivacy: () -> Unit,
@@ -155,8 +160,8 @@ fun HomeScreen(
         modifier = modifier
             .fillMaxSize()
             .testTag("home_screen"),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 104.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 96.dp),
+        verticalArrangement = Arrangement.spacedBy(11.dp)
     ) {
         // 1. Reference Top Brand Header with Blended Cat Paw + "Hedi Bank" + Dual Circular Buttons
         item {
@@ -171,7 +176,7 @@ fun HomeScreen(
                         modifier = Modifier.weight(1f)
                     ) {
                         BlendedCatPawBadge(
-                            size = 52.dp,
+                            size = 46.dp,
                             showCatEars = true,
                             modifier = Modifier.testTag("hedi_cat_paw_logo")
                         )
@@ -285,7 +290,11 @@ fun HomeScreen(
                     Surface(
                         shape = RoundedCornerShape(999.dp),
                         color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.42f)),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .clickable { onOpenJalaliCalendar() }
+                            .testTag("open_calendar_date_pill")
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
@@ -446,6 +455,24 @@ fun HomeScreen(
                     modifier = Modifier.testTag("quick_add_transfer")
                 )
                 DotActionPill(
+                    label = "تقسیم درآمد",
+                    dotColor = MaterialTheme.colorScheme.secondary,
+                    onClick = onOpenAnalytics,
+                    modifier = Modifier.testTag("quick_open_splitter")
+                )
+                DotActionPill(
+                    label = "تقویم شمسی",
+                    dotColor = MaterialTheme.colorScheme.primary,
+                    onClick = onOpenJalaliCalendar,
+                    modifier = Modifier.testTag("quick_open_calendar")
+                )
+                DotActionPill(
+                    label = "پومودورو و درس",
+                    dotColor = MaterialTheme.colorScheme.tertiary,
+                    onClick = onOpenStudyHub,
+                    modifier = Modifier.testTag("quick_open_study_hub")
+                )
+                DotActionPill(
                     label = "هدف مالی",
                     dotColor = Color(0xFFE58454),
                     onClick = onQuickAddGoal,
@@ -518,10 +545,10 @@ fun HomeScreen(
 
         // 5. Cat-Themed 2x2 Bento Feature Grid (Copper Cat-Ear Notes Card + Sleeping/Playful Kitten & Fish Accents)
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(9.dp),
                     verticalAlignment = Alignment.Bottom
                 ) {
                     // Featured Copper Cat-Ear Bento Card — Notes & Tasks with Beautiful Butterfly + Cat Paw!
@@ -623,7 +650,7 @@ fun HomeScreen(
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(9.dp)
                 ) {
                     // Bottom-Start Card — Financial Goals with Cat Paw Holding a Pencil Emblem!
                     BentoCustomCard(
@@ -698,7 +725,7 @@ fun HomeScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 13.dp),
+                                .padding(horizontal = 12.dp, vertical = 9.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
@@ -706,8 +733,8 @@ fun HomeScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier.weight(1f)
                             ) {
-                                IridescentButterflyBadge(size = 44.dp)
-                                Spacer(modifier = Modifier.width(12.dp))
+                                IridescentButterflyBadge(size = 38.dp)
+                                Spacer(modifier = Modifier.width(10.dp))
                                 Column {
                                     Text(
                                         text = "ماشین‌حساب درسی و ثبت هزینه",
@@ -747,6 +774,106 @@ fun HomeScreen(
                                         modifier = Modifier.size(14.dp)
                                     )
                                 }
+                            }
+                        }
+                    }
+                }
+
+                // Compact Dual Shortcut Strip: Pomodoro/Weekly Study Schedule + Jalali Calendar
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(9.dp)
+                ) {
+                    PildarCard(
+                        onClick = onOpenStudyHub,
+                        borderColor = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.42f),
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("open_study_hub_card")
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 11.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(RoundedCornerShape(11.dp))
+                                    .background(MaterialTheme.colorScheme.tertiary.copy(alpha = 0.16f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Timer,
+                                    contentDescription = "پومودورو و برنامه درسی",
+                                    tint = MaterialTheme.colorScheme.tertiary,
+                                    modifier = Modifier.size(19.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "پومودورو و درس",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "تایمر و برنامه هفتگی",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+
+                    PildarCard(
+                        onClick = onOpenJalaliCalendar,
+                        borderColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.42f),
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("open_jalali_calendar_card")
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 11.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(RoundedCornerShape(11.dp))
+                                    .background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.16f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.CalendarMonth,
+                                    contentDescription = "تقویم شمسی",
+                                    tint = MaterialTheme.colorScheme.secondary,
+                                    modifier = Modifier.size(19.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "تقویم شمسی",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "تراکنش و یادآورها",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
                         }
                     }
@@ -1060,43 +1187,53 @@ private fun HediHeroBalanceCard(
     val settings = state.settings
     val summary = state.overallSummary
 
+    val heroBitmap = rememberSampledImageBitmap(
+        resId = R.drawable.img_hedi_kitten_hero_1797159686635,
+        targetPx = 720
+    )
+    val horizontalScrim = remember {
+        Brush.horizontalGradient(
+            0.0f to Color(0x04160F0B),
+            0.40f to Color(0x16160F0B),
+            0.66f to Color(0x78160F0B),
+            1.0f to Color(0xC2140D09)
+        )
+    }
+    val verticalScrim = remember {
+        Brush.verticalGradient(
+            0.0f to Color(0x14160F0B),
+            0.68f to Color.Transparent,
+            1.0f to Color(0x6E120A06)
+        )
+    }
+
     Box(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(26.dp))
+            .background(Color(0xFF231610))
             .border(1.1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.38f), RoundedCornerShape(26.dp))
     ) {
         // Adorable Fluffy Tabby Kitten + Iridescent Butterfly + Ornate Persian Arches Artwork
-        Image(
-            painter = painterResource(id = R.drawable.img_hedi_kitten_hero_1797159686635),
-            contentDescription = "گربه و پروانه کارت موجودی Hedi Bank",
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.matchParentSize()
-        )
+        if (heroBitmap != null) {
+            Image(
+                bitmap = heroBitmap,
+                contentDescription = "گربه و پروانه کارت موجودی Hedi Bank",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.matchParentSize()
+            )
+        }
         // Refined directional scrim: leaves the kitten & butterfly on the visual left bright and vivid,
         // while gently deepening the espresso right side behind Persian numbers for crisp contrast.
         Box(
             modifier = Modifier
                 .matchParentSize()
-                .background(
-                    Brush.horizontalGradient(
-                        0.0f to Color(0x04160F0B),
-                        0.40f to Color(0x16160F0B),
-                        0.66f to Color(0x78160F0B),
-                        1.0f to Color(0xC2140D09)
-                    )
-                )
+                .background(horizontalScrim)
         )
         Box(
             modifier = Modifier
                 .matchParentSize()
-                .background(
-                    Brush.verticalGradient(
-                        0.0f to Color(0x14160F0B),
-                        0.68f to Color.Transparent,
-                        1.0f to Color(0x6E120A06)
-                    )
-                )
+                .background(verticalScrim)
         )
 
         // Subtle paw-print corner stamp matching mockup
@@ -1112,8 +1249,8 @@ private fun HediHeroBalanceCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 15.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+                .padding(horizontal = 14.dp, vertical = 11.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp)
         ) {
             // Top Start (Visual Right in RTL): ویژه Hedi Bank warm copper pill + tiny paw
             Column(
@@ -1274,22 +1411,22 @@ private fun BentoCustomCard(
         onClick = onClick,
         containerColor = containerColor,
         borderColor = borderColor,
-        modifier = modifier.height(144.dp)
+        modifier = modifier.height(108.dp)
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             cornerDecoration()
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(14.dp),
+                    .padding(11.dp),
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
                 Box(
                     modifier = Modifier
-                        .size(44.dp)
-                        .clip(RoundedCornerShape(14.dp))
+                        .size(36.dp)
+                        .clip(RoundedCornerShape(12.dp))
                         .background(badgeBgColor)
-                        .border(1.dp, borderColor.copy(alpha = 0.45f), RoundedCornerShape(14.dp)),
+                        .border(1.dp, borderColor.copy(alpha = 0.45f), RoundedCornerShape(12.dp)),
                     contentAlignment = Alignment.Center
                 ) {
                     iconContent()
@@ -1303,10 +1440,10 @@ private fun BentoCustomCard(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Spacer(modifier = Modifier.height(3.dp))
+                    Spacer(modifier = Modifier.height(1.dp))
                     Text(
                         text = subtitle,
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis

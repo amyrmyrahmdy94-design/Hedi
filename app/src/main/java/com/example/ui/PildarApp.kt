@@ -51,6 +51,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -68,11 +69,13 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.example.core.AppUpdateUiState
 import com.example.data.local.TransactionEntity
 import com.example.data.model.TransactionType
 import com.example.ui.components.BeautifulButterflyIcon
 import com.example.ui.components.BlendedCatPawVectorIcon
 import com.example.ui.components.CatPawWithPencilIcon
+import com.example.ui.components.CelebrationConfettiOverlay
 import com.example.ui.components.InitialBalanceOnboardingDialog
 import com.example.ui.theme.FeaturedCopperBorderDark
 import com.example.ui.theme.FeaturedCopperBorderLight
@@ -82,8 +85,10 @@ import com.example.ui.screens.AnalyticsScreen
 import com.example.ui.screens.CalculatorScreen
 import com.example.ui.screens.GoalsScreen
 import com.example.ui.screens.HomeScreen
+import com.example.ui.screens.JalaliCalendarScreen
 import com.example.ui.screens.PriceExplorerScreen
 import com.example.ui.screens.SettingsScreen
+import com.example.ui.screens.StudyHubScreen
 import com.example.ui.screens.TasksScreen
 import com.example.ui.screens.TransactionsScreen
 import com.example.ui.theme.PildarTheme
@@ -106,6 +111,8 @@ private enum class PildarTab(
 
 private const val ROUTE_PRICE_EXPLORER = "price_explorer"
 private const val ROUTE_TASKS = "tasks"
+private const val ROUTE_STUDY_HUB = "study_hub"
+private const val ROUTE_JALALI_CALENDAR = "jalali_calendar"
 
 @Composable
 fun PildarApp(
@@ -120,6 +127,7 @@ fun PildarApp(
     var showTransactionSheet by remember { mutableStateOf(false) }
     var sheetInitialType by remember { mutableStateOf(TransactionType.EXPENSE) }
     var sheetInitialAmount by remember { mutableStateOf<Long?>(null) }
+    var sheetInitialTimestamp by remember { mutableStateOf<Long?>(null) }
     var editingTransaction by remember { mutableStateOf<TransactionEntity?>(null) }
     var openCreateGoalOnGoalsScreen by remember { mutableStateOf(false) }
 
@@ -141,58 +149,61 @@ fun PildarApp(
         }
     }
 
-    PildarTheme(themeMode = state.settings.themeMode) {
+    PildarTheme(
+        themeMode = state.settings.themeMode,
+        accentPalette = state.settings.accentPalette,
+        isSettingsLoaded = state.isSettingsLoaded
+    ) {
         val showPrimaryNav = currentRoute != ROUTE_PRICE_EXPLORER &&
-            currentRoute != ROUTE_TASKS
+            currentRoute != ROUTE_TASKS &&
+            currentRoute != ROUTE_STUDY_HUB &&
+            currentRoute != ROUTE_JALALI_CALENDAR
         val isDark = LocalPildarColors.current.isDark
         val baseBg = MaterialTheme.colorScheme.background
+        val glowPrimary = MaterialTheme.colorScheme.primary
+        val glowSecondary = MaterialTheme.colorScheme.secondary
+        val glowTertiary = MaterialTheme.colorScheme.tertiary
 
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .background(baseBg)
-                .drawBehind {
-                    // Rich velvety ambient lighting halos tailored equally for Dark & Light modes
-                    val topGlow = if (isDark) Color(0x2EE58454) else Color(0x3DE88A52)
-                    val sideGlow = if (isDark) Color(0x206A3E78) else Color(0x249B6CB8)
-                    val bottomGlow = if (isDark) Color(0x1E2DD4BF) else Color(0x2A23B3A0)
-                    val warmCenterWash = if (isDark) Color(0x10F4B976) else Color(0x22FFD5A5)
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(topGlow, Color.Transparent),
-                            center = Offset(size.width * 0.85f, size.height * 0.08f),
-                            radius = size.width * 0.88f
-                        ),
-                        radius = size.width * 0.88f,
-                        center = Offset(size.width * 0.85f, size.height * 0.08f)
+                .drawWithCache {
+                    // Cache ambient lighting radial gradient shaders so they aren't recreated on every draw frame
+                    val topCenter = Offset(size.width * 0.85f, size.height * 0.08f)
+                    val topRadius = size.width * 0.88f
+                    val topBrush = Brush.radialGradient(
+                        colors = listOf(glowPrimary.copy(alpha = if (isDark) 0.20f else 0.22f), Color.Transparent),
+                        center = topCenter,
+                        radius = topRadius
                     )
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(sideGlow, Color.Transparent),
-                            center = Offset(size.width * 0.12f, size.height * 0.42f),
-                            radius = size.width * 0.78f
-                        ),
-                        radius = size.width * 0.78f,
-                        center = Offset(size.width * 0.12f, size.height * 0.42f)
+                    val sideCenter = Offset(size.width * 0.12f, size.height * 0.42f)
+                    val sideRadius = size.width * 0.78f
+                    val sideBrush = Brush.radialGradient(
+                        colors = listOf(glowSecondary.copy(alpha = if (isDark) 0.14f else 0.16f), Color.Transparent),
+                        center = sideCenter,
+                        radius = sideRadius
                     )
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(bottomGlow, Color.Transparent),
-                            center = Offset(size.width * 0.78f, size.height * 0.88f),
-                            radius = size.width * 0.72f
-                        ),
-                        radius = size.width * 0.72f,
-                        center = Offset(size.width * 0.78f, size.height * 0.88f)
+                    val bottomCenter = Offset(size.width * 0.78f, size.height * 0.88f)
+                    val bottomRadius = size.width * 0.72f
+                    val bottomBrush = Brush.radialGradient(
+                        colors = listOf(glowTertiary.copy(alpha = if (isDark) 0.13f else 0.16f), Color.Transparent),
+                        center = bottomCenter,
+                        radius = bottomRadius
                     )
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(warmCenterWash, Color.Transparent),
-                            center = Offset(size.width * 0.5f, size.height * 0.55f),
-                            radius = size.width * 0.65f
-                        ),
-                        radius = size.width * 0.65f,
-                        center = Offset(size.width * 0.5f, size.height * 0.55f)
+                    val warmCenter = Offset(size.width * 0.5f, size.height * 0.55f)
+                    val warmRadius = size.width * 0.65f
+                    val warmBrush = Brush.radialGradient(
+                        colors = listOf(glowPrimary.copy(alpha = if (isDark) 0.06f else 0.10f), Color.Transparent),
+                        center = warmCenter,
+                        radius = warmRadius
                     )
+                    onDrawBehind {
+                        drawCircle(brush = topBrush, radius = topRadius, center = topCenter)
+                        drawCircle(brush = sideBrush, radius = sideRadius, center = sideCenter)
+                        drawCircle(brush = bottomBrush, radius = bottomRadius, center = bottomCenter)
+                        drawCircle(brush = warmBrush, radius = warmRadius, center = warmCenter)
+                    }
                 }
         ) {
             val useNavRail = maxWidth >= 680.dp
@@ -206,6 +217,7 @@ fun PildarApp(
                     if (showPrimaryNav && !useNavRail) {
                         HediFloatingBottomBar(
                             currentRoute = currentRoute,
+                            hasUpdateAvailable = state.updateState is AppUpdateUiState.UpdateAvailable,
                             onSelectTab = { navigateToTab(it.route) }
                         )
                     }
@@ -275,9 +287,12 @@ fun PildarApp(
                                 onOpenCalculator = { navigateToTab(PildarTab.CALCULATOR.route) },
                                 onOpenTransactions = { navigateToTab(PildarTab.TRANSACTIONS.route) },
                                 onOpenAnalytics = { navigateToTab(PildarTab.ANALYTICS.route) },
+                                onOpenStudyHub = { navController.navigate(ROUTE_STUDY_HUB) },
+                                onOpenJalaliCalendar = { navController.navigate(ROUTE_JALALI_CALENDAR) },
                                 onTransactionClick = { tx ->
                                     editingTransaction = tx
                                     sheetInitialAmount = null
+                                    sheetInitialTimestamp = null
                                     sheetInitialType = TransactionType.fromName(tx.type)
                                     showTransactionSheet = true
                                 },
@@ -294,12 +309,14 @@ fun PildarApp(
                                 onAddNew = {
                                     editingTransaction = null
                                     sheetInitialAmount = null
+                                    sheetInitialTimestamp = null
                                     sheetInitialType = TransactionType.EXPENSE
                                     showTransactionSheet = true
                                 },
                                 onEditTransaction = { tx ->
                                     editingTransaction = tx
                                     sheetInitialAmount = null
+                                    sheetInitialTimestamp = null
                                     sheetInitialType = TransactionType.fromName(tx.type)
                                     showTransactionSheet = true
                                 },
@@ -308,7 +325,8 @@ fun PildarApp(
                                     viewModel.addRecurringTransaction(type, amt, title, cat, pm, days, due)
                                 },
                                 onExecuteRecurring = { viewModel.executeRecurringNow(it) },
-                                onDeleteRecurring = { viewModel.deleteRecurring(it) }
+                                onDeleteRecurring = { viewModel.deleteRecurring(it) },
+                                onOpenCalendar = { navController.navigate(ROUTE_JALALI_CALENDAR) }
                             )
                         }
 
@@ -318,7 +336,13 @@ fun PildarApp(
                                 onSaveBudget = { catKey, limit -> viewModel.saveBudget(catKey, limit) },
                                 onDeleteBudget = { viewModel.deleteBudget(it) },
                                 onUpdateCashOnHand = { viewModel.setCashOnHandToman(it) },
-                                onOpenCalculator = { navigateToTab(PildarTab.CALCULATOR.route) }
+                                onOpenCalculator = { navigateToTab(PildarTab.CALCULATOR.route) },
+                                onApplySmartIncomeSplit = { spendingLimit, needsPct, wantsPct, savingsPct ->
+                                    viewModel.applySmartIncomeSplitToBudget(spendingLimit, needsPct, wantsPct, savingsPct)
+                                },
+                                onAllocateSavingsToGoal = { goal, savingsToman ->
+                                    viewModel.addMoneyToGoal(goal, savingsToman)
+                                }
                             )
                         }
 
@@ -342,6 +366,7 @@ fun PildarApp(
                             SettingsScreen(
                                 state = state,
                                 onSetThemeMode = { viewModel.setThemeMode(it) },
+                                onSetAccentPalette = { viewModel.setAccentPalette(it) },
                                 onSetFunnyMessages = { viewModel.setFunnyMessagesEnabled(it) },
                                 onPreviewFunnyMessage = {
                                     viewModel.triggerRandomFunnyPreview()
@@ -361,7 +386,12 @@ fun PildarApp(
                                 onCreateBackupJson = { viewModel.createBackupJson() },
                                 onRestoreBackupJson = { viewModel.restoreFromBackupJson(it) },
                                 onExportCsvReport = { viewModel.exportCsvReport() },
-                                onResetAllData = { viewModel.resetAllData() }
+                                onResetAllData = { viewModel.resetAllData() },
+                                onCheckForUpdate = { viewModel.checkForAppUpdate(manual = true) },
+                                onDownloadAndInstallUpdate = { viewModel.downloadAndInstallUpdate(it) },
+                                onInstallDownloadedApk = { info, file -> viewModel.installDownloadedApk(info, file) },
+                                onOpenUpdateReleasePage = { viewModel.openUpdateReleasePage(it) },
+                                onSaveUpdateGithubRepo = { viewModel.setUpdateGithubRepo(it) }
                             )
                         }
 
@@ -389,8 +419,8 @@ fun PildarApp(
                             TasksScreen(
                                 state = state,
                                 onBack = { navController.popBackStack() },
-                                onSaveTask = { id, title, reminderMillis, subTitles, existingSubs, done, expanded ->
-                                    viewModel.saveTask(id, title, reminderMillis, subTitles, existingSubs, done, expanded)
+                                onSaveTask = { id, title, reminderMillis, subTitles, existingSubs, done, expanded, colorTag ->
+                                    viewModel.saveTask(id, title, reminderMillis, subTitles, existingSubs, done, expanded, colorTag)
                                 },
                                 onToggleTaskCompleted = { viewModel.toggleTaskCompleted(it) },
                                 onToggleTaskExpanded = { viewModel.toggleTaskExpanded(it) },
@@ -398,6 +428,46 @@ fun PildarApp(
                                 onToggleSubtaskCompleted = { viewModel.toggleSubtaskCompleted(it) },
                                 onDeleteSubtask = { viewModel.deleteSubtask(it) },
                                 onDeleteTask = { viewModel.deleteTask(it) }
+                            )
+                        }
+
+                        composable(ROUTE_STUDY_HUB) {
+                            StudyHubScreen(
+                                state = state,
+                                onBack = { navController.popBackStack() },
+                                onSaveStudyClass = { id, title, day, start, end, location, instructor, colorTag ->
+                                    viewModel.saveStudyClass(id, title, day, start, end, location, instructor, colorTag)
+                                },
+                                onDeleteStudyClass = { viewModel.deleteStudyClass(it) },
+                                onSetPomodoroDurations = { focus, shortB, longB ->
+                                    viewModel.setPomodoroDurations(focus, shortB, longB)
+                                },
+                                onRecordCompletedSession = { courseTitle ->
+                                    viewModel.recordCompletedPomodoroSession(courseTitle)
+                                }
+                            )
+                        }
+
+                        composable(ROUTE_JALALI_CALENDAR) {
+                            JalaliCalendarScreen(
+                                state = state,
+                                onBack = { navController.popBackStack() },
+                                onAddTransactionForDate = { epochMillis ->
+                                    editingTransaction = null
+                                    sheetInitialAmount = null
+                                    sheetInitialTimestamp = epochMillis
+                                    sheetInitialType = TransactionType.EXPENSE
+                                    showTransactionSheet = true
+                                },
+                                onEditTransaction = { tx ->
+                                    editingTransaction = tx
+                                    sheetInitialAmount = null
+                                    sheetInitialTimestamp = null
+                                    sheetInitialType = TransactionType.fromName(tx.type)
+                                    showTransactionSheet = true
+                                },
+                                onOpenTasks = { navController.navigate(ROUTE_TASKS) },
+                                onOpenStudyHub = { navController.navigate(ROUTE_STUDY_HUB) }
                             )
                         }
 
@@ -409,6 +479,7 @@ fun PildarApp(
                                     editingTransaction = null
                                     sheetInitialType = type
                                     sheetInitialAmount = amount
+                                    sheetInitialTimestamp = null
                                     showTransactionSheet = true
                                 }
                             )
@@ -421,6 +492,7 @@ fun PildarApp(
                 AddEditTransactionSheet(
                     initialType = sheetInitialType,
                     initialAmountToman = sheetInitialAmount,
+                    initialTimestampMillis = sheetInitialTimestamp,
                     editingTransaction = editingTransaction,
                     goals = state.goals,
                     usePersianDigits = state.settings.usePersianDigits,
@@ -429,12 +501,14 @@ fun PildarApp(
                         showTransactionSheet = false
                         editingTransaction = null
                         sheetInitialAmount = null
+                        sheetInitialTimestamp = null
                     },
                     onSave = { id, type, amt, title, desc, cat, ts, time, pm, notes, goalId ->
                         viewModel.saveTransaction(id, type, amt, title, desc, cat, ts, time, pm, notes, goalId)
                         showTransactionSheet = false
                         editingTransaction = null
                         sheetInitialAmount = null
+                        sheetInitialTimestamp = null
                     }
                 )
             }
@@ -453,6 +527,12 @@ fun PildarApp(
                     onSkip = { viewModel.skipInitialBalanceOnboarding() }
                 )
             }
+
+            CelebrationConfettiOverlay(
+                triggerId = state.celebrationTriggerId,
+                message = state.celebrationMessage,
+                onFinished = { viewModel.clearCelebration() }
+            )
         }
     }
 }
@@ -465,6 +545,7 @@ fun PildarApp(
 @Composable
 private fun HediFloatingBottomBar(
     currentRoute: String,
+    hasUpdateAvailable: Boolean = false,
     onSelectTab: (PildarTab) -> Unit
 ) {
     val isDark = LocalPildarColors.current.isDark
@@ -586,12 +667,23 @@ private fun HediFloatingBottomBar(
                                         BeautifulButterflyIcon(size = 21.dp)
                                     }
                                     else -> {
-                                        Icon(
-                                            imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                            contentDescription = tab.labelFa,
-                                            tint = tint,
-                                            modifier = Modifier.size(20.dp)
-                                        )
+                                        Box {
+                                            Icon(
+                                                imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                                                contentDescription = tab.labelFa,
+                                                tint = tint,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                            if (tab == PildarTab.SETTINGS && hasUpdateAvailable) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(8.dp)
+                                                        .align(Alignment.TopEnd)
+                                                        .clip(RoundedCornerShape(999.dp))
+                                                        .background(MaterialTheme.colorScheme.primary)
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                                 Spacer(modifier = Modifier.height(3.dp))

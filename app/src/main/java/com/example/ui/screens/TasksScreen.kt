@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -9,6 +10,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,6 +42,8 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -79,6 +83,7 @@ import com.example.core.PersianCalendar
 import com.example.core.PersianFormatters
 import com.example.data.local.SubtaskEntity
 import com.example.data.local.TaskEntity
+import com.example.data.model.TaskColorTag
 import com.example.data.repository.TaskWithSubtasks
 import com.example.ui.components.BeautifulButterflyIcon
 import com.example.ui.components.BlendedCatPawVectorIcon
@@ -103,7 +108,8 @@ fun TasksScreen(
         subtaskTitles: List<String>,
         existingSubtasks: List<SubtaskEntity>,
         isCompleted: Boolean,
-        isExpanded: Boolean
+        isExpanded: Boolean,
+        colorTag: String
     ) -> Unit,
     onToggleTaskCompleted: (TaskEntity) -> Unit,
     onToggleTaskExpanded: (TaskEntity) -> Unit,
@@ -114,8 +120,21 @@ fun TasksScreen(
     modifier: Modifier = Modifier
 ) {
     val settings = state.settings
-    val activeTasks = remember(state.tasks) { state.tasks.filter { !it.task.isCompleted } }
-    val completedTasks = remember(state.tasks) { state.tasks.filter { it.task.isCompleted } }
+    var searchQuery by remember { mutableStateOf("") }
+    var selectedColorFilter by remember { mutableStateOf<TaskColorTag?>(null) }
+
+    val filteredTasks = remember(state.tasks, searchQuery, selectedColorFilter) {
+        val q = searchQuery.trim().lowercase()
+        state.tasks.filter { item ->
+            val matchesColor = selectedColorFilter == null || item.task.colorTag == selectedColorFilter?.key
+            val matchesSearch = q.isEmpty() ||
+                item.task.title.lowercase().contains(q) ||
+                item.subtasks.any { it.title.lowercase().contains(q) }
+            matchesColor && matchesSearch
+        }
+    }
+    val activeTasks = remember(filteredTasks) { filteredTasks.filter { !it.task.isCompleted } }
+    val completedTasks = remember(filteredTasks) { filteredTasks.filter { it.task.isCompleted } }
 
     var completedExpanded by remember { mutableStateOf(true) }
     var showEditorSheet by remember { mutableStateOf(false) }
@@ -163,6 +182,67 @@ fun TasksScreen(
                         }
                     } else null
                 )
+            }
+
+            // Live Search Bar & Color-Coded Category Filter Chips
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        placeholder = { Text("جستجو در عنوان یا زیرموردهای یادداشت...", style = MaterialTheme.typography.bodySmall) },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Rounded.Search,
+                                contentDescription = "جستجو",
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        },
+                        trailingIcon = if (searchQuery.isNotEmpty()) {
+                            {
+                                IconButton(onClick = { searchQuery = "" }) {
+                                    Icon(Icons.Rounded.Close, contentDescription = "پاک کردن جستجو", modifier = Modifier.size(18.dp))
+                                }
+                            }
+                        } else null,
+                        singleLine = true,
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("tasks_search_input")
+                    )
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        FilterChip(
+                            selected = selectedColorFilter == null,
+                            onClick = { selectedColorFilter = null },
+                            label = { Text("همه", style = MaterialTheme.typography.labelSmall) },
+                            modifier = Modifier.testTag("task_filter_all")
+                        )
+                        TaskColorTag.entries.forEach { tag ->
+                            val selected = selectedColorFilter == tag
+                            FilterChip(
+                                selected = selected,
+                                onClick = { selectedColorFilter = if (selected) null else tag },
+                                leadingIcon = {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(10.dp)
+                                            .clip(CircleShape)
+                                            .background(tag.color)
+                                    )
+                                },
+                                label = { Text(tag.labelFa, style = MaterialTheme.typography.labelSmall) },
+                                modifier = Modifier.testTag("task_filter_${tag.key}")
+                            )
+                        }
+                    }
+                }
             }
 
             // Lush Butterfly & Sunset Copper Summary Banner (matches Home Hero aesthetic!)
@@ -464,8 +544,8 @@ fun TasksScreen(
                 showEditorSheet = false
                 editingItem = null
             },
-            onSave = { id, title, reminderMillis, subtaskTitles, existingSubtasks, isDone, isExp ->
-                onSaveTask(id, title, reminderMillis, subtaskTitles, existingSubtasks, isDone, isExp)
+            onSave = { id, title, reminderMillis, subtaskTitles, existingSubtasks, isDone, isExp, colorTag ->
+                onSaveTask(id, title, reminderMillis, subtaskTitles, existingSubtasks, isDone, isExp, colorTag)
                 showEditorSheet = false
                 editingItem = null
             }
@@ -494,6 +574,7 @@ private fun TaskChecklistCard(
     var showInlineSubtaskInput by remember { mutableStateOf(false) }
     var inlineSubtaskText by remember { mutableStateOf("") }
 
+    val tag = remember(task.colorTag) { TaskColorTag.fromKey(task.colorTag) }
     val cardColor = if (isDone) {
         MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
     } else {
@@ -503,17 +584,28 @@ private fun TaskChecklistCard(
     PildarCard(
         onClick = onEdit,
         containerColor = cardColor,
-        borderColor = if (isDone) MaterialTheme.colorScheme.outlineVariant else MaterialTheme.colorScheme.primary.copy(alpha = 0.34f),
+        borderColor = if (isDone) MaterialTheme.colorScheme.outlineVariant else tag.color.copy(alpha = 0.55f),
         modifier = Modifier
             .fillMaxWidth()
+            .animateContentSize()
             .testTag("task_card_${task.id}")
     ) {
         Box(modifier = Modifier.fillMaxWidth()) {
+            // Color-coded accent edge bar on start (visual right in RTL)
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .width(5.dp)
+                    .height(48.dp)
+                    .padding(vertical = 4.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(if (isDone) MaterialTheme.colorScheme.outlineVariant else tag.color)
+            )
             // Subtle butterfly watermark on each note card (matching cat paws on Home)
             SoftButterflyWatermark(
                 size = 28.dp,
                 tint = if (isDone) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.08f)
-                else MaterialTheme.colorScheme.primary.copy(alpha = 0.13f),
+                else tag.color.copy(alpha = 0.16f),
                 rotationDeg = if (task.id % 2L == 0L) -18f else 18f,
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
@@ -522,7 +614,7 @@ private fun TaskChecklistCard(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 14.dp)
+                    .padding(start = 16.dp, end = 14.dp, top = 13.dp, bottom = 13.dp)
             ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -540,6 +632,25 @@ private fun TaskChecklistCard(
                 Spacer(modifier = Modifier.width(12.dp))
 
                 Column(modifier = Modifier.weight(1f)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(tag.color.copy(alpha = if (isDone) 0.10f else 0.18f))
+                                .padding(horizontal = 8.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                text = tag.labelFa,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (isDone) MaterialTheme.colorScheme.onSurfaceVariant else tag.color,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = task.title,
                         style = MaterialTheme.typography.titleMedium,
@@ -835,11 +946,13 @@ private fun AddEditTaskBottomSheet(
         subtaskTitles: List<String>,
         existingSubtasks: List<SubtaskEntity>,
         isCompleted: Boolean,
-        isExpanded: Boolean
+        isExpanded: Boolean,
+        colorTag: String
     ) -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var titleInput by remember { mutableStateOf(editingItem?.task?.title ?: "") }
+    var selectedTag by remember { mutableStateOf(TaskColorTag.fromKey(editingItem?.task?.colorTag ?: "copper")) }
     val subtaskDrafts = remember {
         mutableStateListOf<String>().apply {
             editingItem?.subtasks?.forEach { add(it.title) }
@@ -897,6 +1010,38 @@ private fun AddEditTaskBottomSheet(
                     .fillMaxWidth()
                     .testTag("task_title_input")
             )
+
+            // Color-Coded Category Picker
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = "دسته‌بندی رنگی",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    TaskColorTag.entries.forEach { tag ->
+                        val active = selectedTag == tag
+                        FilterChip(
+                            selected = active,
+                            onClick = { selectedTag = tag },
+                            leadingIcon = {
+                                Box(
+                                    modifier = Modifier
+                                        .size(11.dp)
+                                        .clip(CircleShape)
+                                        .background(tag.color)
+                                )
+                            },
+                            label = { Text(tag.labelFa, style = MaterialTheme.typography.labelSmall) }
+                        )
+                    }
+                }
+            }
 
             // Subtasks Checklist Builder
             Text(
@@ -978,10 +1123,17 @@ private fun AddEditTaskBottomSheet(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Rounded.Alarm, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                            Icon(Icons.Rounded.Alarm, contentDescription = "زنگ یادآوری", tint = MaterialTheme.colorScheme.primary)
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("تنظیم یادآور تاریخ و ساعت", style = MaterialTheme.typography.titleSmall)
+                            Column {
+                                Text("زنگ یادآور تاریخ و ساعت", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                Text(
+                                    "با رسیدن زمان، گوشی با صدا و لرزش زنگ می‌زند",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                         Switch(checked = reminderEnabled, onCheckedChange = { reminderEnabled = it })
                     }
@@ -1067,7 +1219,8 @@ private fun AddEditTaskBottomSheet(
                         finalSubtasks,
                         editingItem?.subtasks.orEmpty(),
                         editingItem?.task?.isCompleted ?: false,
-                        editingItem?.task?.isExpanded ?: true
+                        editingItem?.task?.isExpanded ?: true,
+                        selectedTag.key
                     )
                 },
                 shape = RoundedCornerShape(16.dp),

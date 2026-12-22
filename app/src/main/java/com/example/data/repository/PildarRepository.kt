@@ -8,11 +8,13 @@ import com.example.data.local.FinancialGoalEntity
 import com.example.data.local.PildarDatabase
 import com.example.data.local.PreferencesRepository
 import com.example.data.local.RecurringTransactionEntity
+import com.example.data.local.StudyClassEntity
 import com.example.data.local.SubtaskEntity
 import com.example.data.local.TaskEntity
 import com.example.data.local.TrackedProductEntity
 import com.example.data.local.TransactionEntity
 import com.example.data.local.UserSettings
+import com.example.data.model.AppAccentPalette
 import com.example.data.model.AppThemeMode
 import com.example.data.price.PriceDataService
 import com.example.data.price.PriceSyncResult
@@ -35,12 +37,14 @@ class PildarRepository(
     private val recurringDao = database.recurringTransactionDao()
     private val productDao = database.trackedProductDao()
     private val taskDao = database.taskDao()
+    private val studyClassDao = database.studyClassDao()
 
     val transactionsFlow: Flow<List<TransactionEntity>> = txDao.observeAll()
     val budgetsFlow: Flow<List<BudgetEntity>> = budgetDao.observeAll()
     val goalsFlow: Flow<List<FinancialGoalEntity>> = goalDao.observeAll()
     val recurringFlow: Flow<List<RecurringTransactionEntity>> = recurringDao.observeAll()
     val productsFlow: Flow<List<TrackedProductEntity>> = productDao.observeAll()
+    val studyClassesFlow: Flow<List<StudyClassEntity>> = studyClassDao.observeAll()
     val tasksFlow: Flow<List<TaskWithSubtasks>> = combine(
         taskDao.observeAllTasks(),
         taskDao.observeAllSubtasks()
@@ -121,6 +125,8 @@ class PildarRepository(
 
     // Settings
     suspend fun setThemeMode(mode: AppThemeMode) = preferences.setThemeMode(mode)
+    suspend fun setAccentPalette(palette: AppAccentPalette) = preferences.setAccentPalette(palette)
+    suspend fun setIncomeSplitRules(needs: Int, wants: Int, savings: Int) = preferences.setIncomeSplitRules(needs, wants, savings)
     suspend fun setFunnyMessagesEnabled(enabled: Boolean) = preferences.setFunnyMessagesEnabled(enabled)
     suspend fun setShowRial(showRial: Boolean) = preferences.setShowRial(showRial)
     suspend fun setUsePersianDigits(enabled: Boolean) = preferences.setUsePersianDigits(enabled)
@@ -134,6 +140,17 @@ class PildarRepository(
     suspend fun setAuthorizedPriceProviderUrl(url: String) = preferences.setAuthorizedPriceProviderUrl(url)
     suspend fun setCashOffsetToman(offsetToman: Long) = preferences.setCashOffsetToman(offsetToman)
     suspend fun setInitialBalanceOnboardingDone(done: Boolean) = preferences.setInitialBalanceOnboardingDone(done)
+    suspend fun setPomodoroDurations(focusMinutes: Int, shortBreakMinutes: Int, longBreakMinutes: Int) =
+        preferences.setPomodoroDurations(focusMinutes, shortBreakMinutes, longBreakMinutes)
+    suspend fun recordCompletedPomodoroSession(todayKey: String) =
+        preferences.recordCompletedPomodoroSession(todayKey)
+    suspend fun setUpdateGithubRepo(repoSlug: String) = preferences.setUpdateGithubRepo(repoSlug)
+    suspend fun setLastNotifiedUpdateTag(tag: String) = preferences.setLastNotifiedUpdateTag(tag)
+
+    // Weekly Study Classes
+    suspend fun addStudyClass(item: StudyClassEntity): Long = studyClassDao.insert(item)
+    suspend fun updateStudyClass(item: StudyClassEntity) = studyClassDao.update(item)
+    suspend fun deleteStudyClass(item: StudyClassEntity) = studyClassDao.delete(item)
 
     // Tasks & Checklists
     suspend fun saveTaskWithSubtasks(
@@ -143,7 +160,8 @@ class PildarRepository(
         subtaskTitles: List<String>,
         existingSubtasks: List<SubtaskEntity> = emptyList(),
         isCompleted: Boolean = false,
-        isExpanded: Boolean = true
+        isExpanded: Boolean = true,
+        colorTag: String = "copper"
     ): Long {
         val cleanTitle = title.trim()
         val taskId = if (existingTaskId > 0L) {
@@ -153,7 +171,8 @@ class PildarRepository(
                     title = cleanTitle,
                     isCompleted = isCompleted,
                     reminderAtMillis = reminderAtMillis,
-                    isExpanded = isExpanded
+                    isExpanded = isExpanded,
+                    colorTag = colorTag
                 )
             )
             taskDao.deleteSubtasksForTask(existingTaskId)
@@ -164,7 +183,8 @@ class PildarRepository(
                     title = cleanTitle,
                     isCompleted = isCompleted,
                     reminderAtMillis = reminderAtMillis,
-                    isExpanded = isExpanded
+                    isExpanded = isExpanded,
+                    colorTag = colorTag
                 )
             )
         }
@@ -225,7 +245,8 @@ class PildarRepository(
             goals = goalDao.getAllOnce(),
             recurring = recurringDao.getAllOnce(),
             products = productDao.getAllOnce(),
-            tasks = taskBackup
+            tasks = taskBackup,
+            studyClasses = studyClassDao.getAllOnce()
         )
         return BackupManager.serializeToJson(payload)
     }
@@ -240,6 +261,7 @@ class PildarRepository(
             productDao.clearAll()
             taskDao.clearAllSubtasks()
             taskDao.clearAllTasks()
+            studyClassDao.clearAll()
 
             txDao.insertAll(payload.transactions)
             budgetDao.insertAll(payload.budgets)
@@ -256,6 +278,9 @@ class PildarRepository(
                     taskDao.insertSubtasks(item.subtasks.map { it.copy(id = 0L, taskId = newId) })
                 }
             }
+            if (payload.studyClasses.isNotEmpty()) {
+                studyClassDao.insertAll(payload.studyClasses.map { it.copy(id = 0L) })
+            }
             payload.transactions.size
         }
     }
@@ -271,6 +296,7 @@ class PildarRepository(
         recurringDao.clearAll()
         taskDao.clearAllSubtasks()
         taskDao.clearAllTasks()
+        studyClassDao.clearAll()
         productDao.clearAll()
         productDao.insertAll(priceDataService.defaultEstimatedCatalog())
     }

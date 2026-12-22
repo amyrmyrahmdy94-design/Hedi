@@ -166,9 +166,34 @@ object PersianCalendar {
         return endOfDayMillis(toEpochMillis(JalaliDate(year, 12, lastDay), 12, 0, 0, timeZone), timeZone)
     }
 
+    val shortWeekdayLabels = listOf("ش", "ی", "د", "س", "چ", "پ", "ج")
+    val fullWeekdayLabels = listOf("شنبه", "یک‌شنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنج‌شنبه", "جمعه")
+
+    /**
+     * Returns 0 for شنبه (Saturday), 1 for یک‌شنبه (Sunday), ..., 6 for جمعه (Friday).
+     */
+    fun persianDayOfWeekIndex(epochMillis: Long, timeZone: TimeZone = TimeZone.getDefault()): Int {
+        val cal = Calendar.getInstance(timeZone).apply { timeInMillis = epochMillis }
+        return when (cal.get(Calendar.DAY_OF_WEEK)) {
+            Calendar.SATURDAY -> 0
+            Calendar.SUNDAY -> 1
+            Calendar.MONDAY -> 2
+            Calendar.TUESDAY -> 3
+            Calendar.WEDNESDAY -> 4
+            Calendar.THURSDAY -> 5
+            Calendar.FRIDAY -> 6
+            else -> 0
+        }
+    }
+
     fun previousJalaliMonth(date: JalaliDate): JalaliDate {
         return if (date.month == 1) JalaliDate(date.year - 1, 12, 1)
         else JalaliDate(date.year, date.month - 1, 1)
+    }
+
+    fun nextJalaliMonth(date: JalaliDate): JalaliDate {
+        return if (date.month == 12) JalaliDate(date.year + 1, 1, 1)
+        else JalaliDate(date.year, date.month + 1, 1)
     }
 
     fun addDays(epochMillis: Long, days: Int, timeZone: TimeZone = TimeZone.getDefault()): Long {

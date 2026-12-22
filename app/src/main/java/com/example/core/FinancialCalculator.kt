@@ -98,12 +98,12 @@ enum class CashflowMetricType(
     val shortLabelFa: String,
     val colorHex: Long
 ) {
-    INCOME("مقدار پول دریافتی (درآمد)", "دریافتی (درآمد)", 0xFF2DD4BF),
-    SPENT("مقدار پولی که خرج شده", "خرج‌شده", 0xFFEF6C57),
-    SAVED("مقدار پول پس‌اندازشده", "پس‌اندازشده", 0xFFF59E0B),
-    ALLOCATED_EXPENSE("مقدار پول اختصاص‌یافته به هزینه‌ها", "اختصاص به هزینه‌ها", 0xFFC86D41),
-    REMAINING("مقدار پول باقی‌مانده", "باقی‌مانده", 0xFF38BDF8),
-    CASH("مقدار پول نقد", "پول نقد", 0xFFA855F7)
+    INCOME("مقدار پول دریافتی (درآمد)", "دریافتی (درآمد)", 0xFF98E2C6),           // Pastel Mint
+    SPENT("مقدار پولی که خرج شده", "خرج‌شده", 0xFFFFADAD),                    // Pastel Coral Pink
+    SAVED("مقدار پول پس‌اندازشده", "پس‌اندازشده", 0xFFFDE4A6),                  // Pastel Buttercream
+    ALLOCATED_EXPENSE("مقدار پول اختصاص‌یافته به هزینه‌ها", "اختصاص به هزینه‌ها", 0xFFFFC9A9), // Pastel Peach
+    REMAINING("مقدار پول باقی‌مانده", "باقی‌مانده", 0xFFA7D8F5),                 // Pastel Baby Sky
+    CASH("مقدار پول نقد", "پول نقد", 0xFFCDB4DB)                              // Pastel Lavender
 }
 
 data class CashflowDonutSegment(

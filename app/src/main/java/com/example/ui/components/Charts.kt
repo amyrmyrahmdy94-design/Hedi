@@ -153,7 +153,8 @@ fun InteractiveExpensePieChart(
                 Text(
                     text = selectedItem.category.titleFa,
                     style = MaterialTheme.typography.labelLarge,
-                    color = selectedItem.category.color,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -235,7 +236,7 @@ fun InteractiveExpensePieChart(
                     Text(
                         text = PersianFormatters.formatPercent(item.percentage, usePersianDigits),
                         style = MaterialTheme.typography.labelMedium,
-                        color = item.category.color,
+                        color = MaterialTheme.colorScheme.onSurface,
                         fontWeight = FontWeight.Bold
                     )
                     Spacer(modifier = Modifier.width(10.dp))

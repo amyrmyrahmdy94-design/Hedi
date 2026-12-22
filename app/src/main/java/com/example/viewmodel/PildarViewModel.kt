@@ -3,6 +3,9 @@ package com.example.viewmodel
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.core.AppUpdateInfo
+import com.example.core.AppUpdateManager
+import com.example.core.AppUpdateUiState
 import com.example.core.BalanceSummary
 import com.example.core.BudgetAlertLevel
 import com.example.core.BudgetStatus
@@ -15,16 +18,20 @@ import com.example.core.GoalAnalytics
 import com.example.core.NotificationHelper
 import com.example.core.PersianCalendar
 import com.example.core.PersianFormatters
+import com.example.core.TaskReminderScheduler
+import java.io.File
 import com.example.data.local.BudgetEntity
 import com.example.data.local.FinancialGoalEntity
 import com.example.data.local.PildarDatabase
 import com.example.data.local.PreferencesRepository
 import com.example.data.local.RecurringTransactionEntity
+import com.example.data.local.StudyClassEntity
 import com.example.data.local.SubtaskEntity
 import com.example.data.local.TaskEntity
 import com.example.data.local.TrackedProductEntity
 import com.example.data.local.TransactionEntity
 import com.example.data.local.UserSettings
+import com.example.data.model.AppAccentPalette
 import com.example.data.model.AppThemeMode
 import com.example.data.model.PaymentMethod
 import com.example.data.model.PriceReliability
@@ -34,11 +41,13 @@ import com.example.data.price.PriceSyncResult
 import com.example.data.repository.PildarRepository
 import com.example.data.repository.TaskWithSubtasks
 import java.util.Calendar
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -50,6 +59,7 @@ data class PildarUiState(
     val recurringItems: List<RecurringTransactionEntity> = emptyList(),
     val products: List<TrackedProductEntity> = emptyList(),
     val tasks: List<TaskWithSubtasks> = emptyList(),
+    val studyClasses: List<StudyClassEntity> = emptyList(),
     val overallSummary: BalanceSummary = BalanceSummary(0L, 0L, 0L, 0L),
     val dailySummary: BalanceSummary = BalanceSummary(0L, 0L, 0L, 0L),
     val weeklySummary: BalanceSummary = BalanceSummary(0L, 0L, 0L, 0L),
@@ -62,7 +72,10 @@ data class PildarUiState(
     val funnyMessage: String? = null,
     val statusSnackbar: String? = null,
     val isSyncingPrices: Boolean = false,
-    val isSettingsLoaded: Boolean = false
+    val isSettingsLoaded: Boolean = false,
+    val celebrationTriggerId: Long = 0L,
+    val celebrationMessage: String? = null,
+    val updateState: AppUpdateUiState = AppUpdateUiState.Idle
 )
 
 class PildarViewModel(application: Application) : AndroidViewModel(application) {
@@ -75,6 +88,8 @@ class PildarViewModel(application: Application) : AndroidViewModel(application) 
     private val funnyMessageFlow = MutableStateFlow<String?>(null)
     private val statusSnackbarFlow = MutableStateFlow<String?>(null)
     private val isSyncingPricesFlow = MutableStateFlow(false)
+    private val celebrationFlow = MutableStateFlow<Pair<Long, String?>>(0L to null)
+    private val updateStateFlow = MutableStateFlow<AppUpdateUiState>(AppUpdateUiState.Idle)
 
     private data class CoreDataBundle(
         val settings: UserSettings,
@@ -87,6 +102,7 @@ class PildarViewModel(application: Application) : AndroidViewModel(application) 
     private data class ExtraStateBundle(
         val products: List<TrackedProductEntity>,
         val tasks: List<TaskWithSubtasks>,
+        val studyClasses: List<StudyClassEntity>,
         val funnyMessage: String?,
         val snackbar: String?,
         val isSyncing: Boolean
@@ -102,14 +118,21 @@ class PildarViewModel(application: Application) : AndroidViewModel(application) 
         CoreDataBundle(settings, transactions, budgets, goals, recurring)
     }
 
-    private val extraBundleFlow = combine(
+    private val extraDataFlow = combine(
         repository.productsFlow,
         repository.tasksFlow,
+        repository.studyClassesFlow
+    ) { products, tasks, studyClasses ->
+        Triple(products, tasks, studyClasses)
+    }
+
+    private val extraBundleFlow = combine(
+        extraDataFlow,
         funnyMessageFlow,
         statusSnackbarFlow,
         isSyncingPricesFlow
-    ) { products, tasks, funny, snackbar, syncing ->
-        ExtraStateBundle(products, tasks, funny, snackbar, syncing)
+    ) { (products, tasks, studyClasses), funny, snackbar, syncing ->
+        ExtraStateBundle(products, tasks, studyClasses, funny, snackbar, syncing)
     }
 
     val uiState: StateFlow<PildarUiState> = combine(coreBundleFlow, extraBundleFlow) { core, extra ->
@@ -150,6 +173,7 @@ class PildarViewModel(application: Application) : AndroidViewModel(application) 
             recurringItems = core.recurring,
             products = extra.products,
             tasks = extra.tasks,
+            studyClasses = extra.studyClasses,
             overallSummary = overall,
             dailySummary = daily,
             weeklySummary = weekly,
@@ -164,14 +188,31 @@ class PildarViewModel(application: Application) : AndroidViewModel(application) 
             isSyncingPrices = extra.isSyncing,
             isSettingsLoaded = true
         )
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000L),
-        initialValue = PildarUiState()
-    )
+    }.flowOn(Dispatchers.Default)
+        .combine(celebrationFlow) { baseState, (triggerId, message) ->
+            baseState.copy(
+                celebrationTriggerId = triggerId,
+                celebrationMessage = message
+            )
+        }
+        .combine(updateStateFlow) { baseState, updateState ->
+            baseState.copy(updateState = updateState)
+        }.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000L),
+            initialValue = PildarUiState()
+        )
+
+    fun clearCelebration() {
+        celebrationFlow.value = 0L to null
+    }
+
+    private fun triggerCelebration(message: String) {
+        celebrationFlow.value = System.currentTimeMillis() to message
+    }
 
     init {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             repository.ensureDefaultProductCatalogSeeded()
             checkInitialReminders()
         }
@@ -218,6 +259,23 @@ class PildarViewModel(application: Application) : AndroidViewModel(application) 
                     "یادآور یادداشت Hedi Bank",
                     item.task.title
                 )
+            }
+        }
+        // Silently check for app updates in background if a GitHub repo is configured
+        val effectiveRepo = AppUpdateManager.resolveEffectiveRepo(settings.updateGithubRepo)
+        if (effectiveRepo.isNotEmpty()) {
+            val result = AppUpdateManager.checkLatestRelease(effectiveRepo)
+            if (result is AppUpdateUiState.UpdateAvailable) {
+                updateStateFlow.value = result
+                if (settings.notificationsEnabled && result.info.tagName != settings.lastNotifiedUpdateTag) {
+                    NotificationHelper.sendNotification(
+                        app,
+                        9501,
+                        "آپدیت جدید Hedi Bank (${result.info.tagName})",
+                        "نسخه جدید برنامه آماده است. از بخش تنظیمات بزن آپدیت تا نصب شود."
+                    )
+                    repository.setLastNotifiedUpdateTag(result.info.tagName)
+                }
             }
         }
     }
@@ -324,9 +382,11 @@ class PildarViewModel(application: Application) : AndroidViewModel(application) 
             // If a new transfer is linked to a goal, allocate that amount to the goal's saved progress
             var goalCompletedNow = false
             if (!isEdit && type == TransactionType.TRANSFER && relatedGoalId != null) {
+                val wasCompleted = repository.goalsFlow.first().firstOrNull { it.id == relatedGoalId }?.isCompleted == true
                 val updatedGoal = repository.addMoneyToGoal(relatedGoalId, amountToman)
-                if (updatedGoal?.isCompleted == true) {
+                if (!wasCompleted && updatedGoal?.isCompleted == true) {
                     goalCompletedNow = true
+                    triggerCelebration("آفرین! هدف «${updatedGoal.title}» کامل شد")
                 }
             }
 
@@ -413,6 +473,11 @@ class PildarViewModel(application: Application) : AndroidViewModel(application) 
     ) {
         if (title.isBlank() || targetAmountToman <= 0L) return
         viewModelScope.launch {
+            val wasCompleted = if (existingId > 0L) {
+                repository.goalsFlow.first().firstOrNull { it.id == existingId }?.isCompleted == true
+            } else {
+                false
+            }
             val completed = isCompleted || savedAmountToman >= targetAmountToman
             val entity = FinancialGoalEntity(
                 id = existingId,
@@ -428,6 +493,9 @@ class PildarViewModel(application: Application) : AndroidViewModel(application) 
                 repository.updateGoal(entity)
             } else {
                 repository.addGoal(entity)
+            }
+            if (completed && !wasCompleted) {
+                triggerCelebration("تبریک! هدف «${entity.title}» کامل شد")
             }
             val settings = repository.settingsFlow.first()
             if (settings.funnyMessagesEnabled) {
@@ -446,14 +514,18 @@ class PildarViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             val updated = repository.addMoneyToGoal(goal.id, amountToman) ?: return@launch
             val settings = repository.settingsFlow.first()
+            val justCompleted = updated.isCompleted && !goal.isCompleted
+            if (justCompleted) {
+                triggerCelebration("تبریک! هدف «${goal.title}» به ۱۰۰٪ رسید")
+            }
             if (settings.funnyMessagesEnabled) {
-                funnyMessageFlow.value = if (updated.isCompleted && !goal.isCompleted) {
+                funnyMessageFlow.value = if (justCompleted) {
                     FunnyMessages.pick(FunnyEvent.GOAL_COMPLETED)
                 } else {
                     FunnyMessages.pick(FunnyEvent.SAVING_MONEY)
                 }
             }
-            if (updated.isCompleted && !goal.isCompleted && settings.notificationsEnabled && settings.goalRemindersEnabled) {
+            if (justCompleted && settings.notificationsEnabled && settings.goalRemindersEnabled) {
                 NotificationHelper.sendNotification(
                     getApplication(),
                     3000 + goal.id.toInt(),
@@ -474,8 +546,11 @@ class PildarViewModel(application: Application) : AndroidViewModel(application) 
             )
             repository.updateGoal(updated)
             val settings = repository.settingsFlow.first()
-            if (markDone && settings.funnyMessagesEnabled) {
-                funnyMessageFlow.value = FunnyMessages.pick(FunnyEvent.GOAL_COMPLETED)
+            if (markDone) {
+                triggerCelebration("هورا! هدف «${goal.title}» تیک خورد")
+                if (settings.funnyMessagesEnabled) {
+                    funnyMessageFlow.value = FunnyMessages.pick(FunnyEvent.GOAL_COMPLETED)
+                }
             }
             statusSnackbarFlow.value = if (markDone) "هدف مالی به عنوان تکمیل‌شده ثبت شد" else "هدف مالی دوباره فعال شد"
         }
@@ -694,26 +769,56 @@ class PildarViewModel(application: Application) : AndroidViewModel(application) 
         subtaskTitles: List<String>,
         existingSubtasks: List<SubtaskEntity> = emptyList(),
         isCompleted: Boolean = false,
-        isExpanded: Boolean = true
+        isExpanded: Boolean = true,
+        colorTag: String = "copper"
     ) {
         if (title.isBlank()) return
         viewModelScope.launch {
-            repository.saveTaskWithSubtasks(
+            val savedId = repository.saveTaskWithSubtasks(
                 existingTaskId = existingTaskId,
                 title = title,
                 reminderAtMillis = reminderAtMillis,
                 subtaskTitles = subtaskTitles,
                 existingSubtasks = existingSubtasks,
                 isCompleted = isCompleted,
-                isExpanded = isExpanded
+                isExpanded = isExpanded,
+                colorTag = colorTag
             )
-            statusSnackbarFlow.value = if (existingTaskId > 0L) "کار ویرایش شد" else "کار جدید اضافه شد"
+            if (!isCompleted && reminderAtMillis != null && reminderAtMillis > System.currentTimeMillis()) {
+                TaskReminderScheduler.schedule(
+                    context = getApplication(),
+                    taskId = savedId,
+                    title = title.trim(),
+                    triggerAtMillis = reminderAtMillis
+                )
+            } else {
+                TaskReminderScheduler.cancel(getApplication(), savedId)
+            }
+            val hasFutureAlarm = !isCompleted && reminderAtMillis != null && reminderAtMillis > System.currentTimeMillis()
+            statusSnackbarFlow.value = when {
+                existingTaskId > 0L && hasFutureAlarm -> "یادداشت ویرایش و زنگ یادآوری تنظیم شد"
+                existingTaskId > 0L -> "کار ویرایش شد"
+                hasFutureAlarm -> "یادداشت ثبت و زنگ یادآوری گوشی تنظیم شد"
+                else -> "کار جدید اضافه شد"
+            }
         }
     }
 
     fun toggleTaskCompleted(task: TaskEntity) {
         viewModelScope.launch {
             repository.toggleTaskCompleted(task)
+            val nowCompleted = !task.isCompleted
+            if (nowCompleted) {
+                TaskReminderScheduler.cancel(getApplication(), task.id)
+                triggerCelebration("دمت گرم! کار «${task.title}» انجام شد")
+            } else if (task.reminderAtMillis != null && task.reminderAtMillis > System.currentTimeMillis()) {
+                TaskReminderScheduler.schedule(
+                    context = getApplication(),
+                    taskId = task.id,
+                    title = task.title,
+                    triggerAtMillis = task.reminderAtMillis
+                )
+            }
         }
     }
 
@@ -744,14 +849,100 @@ class PildarViewModel(application: Application) : AndroidViewModel(application) 
 
     fun deleteTask(task: TaskEntity) {
         viewModelScope.launch {
+            TaskReminderScheduler.cancel(getApplication(), task.id)
             repository.deleteTask(task)
-            statusSnackbarFlow.value = "کار حذف شد"
+            statusSnackbarFlow.value = "کار و یادآور آن حذف شد"
         }
     }
 
     // --- Settings ---
 
     fun setThemeMode(mode: AppThemeMode) = viewModelScope.launch { repository.setThemeMode(mode) }
+    fun setAccentPalette(palette: AppAccentPalette) = viewModelScope.launch { repository.setAccentPalette(palette) }
+    fun setIncomeSplitRules(needs: Int, wants: Int, savings: Int) = viewModelScope.launch {
+        repository.setIncomeSplitRules(needs, wants, savings)
+    }
+    fun applySmartIncomeSplitToBudget(spendingLimitToman: Long, needsPct: Int, wantsPct: Int, savingsPct: Int) {
+        viewModelScope.launch {
+            repository.setIncomeSplitRules(needsPct, wantsPct, savingsPct)
+            if (spendingLimitToman > 0L) {
+                repository.upsertBudget(null, spendingLimitToman)
+                statusSnackbarFlow.value = "سقف بودجه ماهانه بر اساس تقسیم هوشمند ثبت شد"
+            } else {
+                statusSnackbarFlow.value = "نسبت‌های تقسیم هوشمند ذخیره شد"
+            }
+        }
+    }
+
+    // --- Weekly Study Schedule & Pomodoro Focus ---
+
+    fun saveStudyClass(
+        existingId: Long = 0L,
+        title: String,
+        dayOfWeek: Int,
+        startTime: String,
+        endTime: String,
+        location: String,
+        instructor: String,
+        colorTag: String = "study"
+    ) {
+        if (title.isBlank()) return
+        viewModelScope.launch {
+            val entity = StudyClassEntity(
+                id = existingId,
+                title = title.trim(),
+                dayOfWeek = dayOfWeek.coerceIn(0, 6),
+                startTime = startTime.trim().ifBlank { "08:00" },
+                endTime = endTime.trim().ifBlank { "09:30" },
+                location = location.trim(),
+                instructor = instructor.trim(),
+                colorTag = colorTag
+            )
+            if (existingId > 0L) {
+                repository.updateStudyClass(entity)
+                statusSnackbarFlow.value = "کلاس درسی ویرایش شد"
+            } else {
+                repository.addStudyClass(entity)
+                statusSnackbarFlow.value = "کلاس جدید به برنامه هفتگی اضافه شد"
+            }
+        }
+    }
+
+    fun deleteStudyClass(item: StudyClassEntity) {
+        viewModelScope.launch {
+            repository.deleteStudyClass(item)
+            statusSnackbarFlow.value = "کلاس از برنامه هفتگی حذف شد"
+        }
+    }
+
+    fun setPomodoroDurations(focusMinutes: Int, shortBreakMinutes: Int, longBreakMinutes: Int) {
+        viewModelScope.launch {
+            repository.setPomodoroDurations(focusMinutes, shortBreakMinutes, longBreakMinutes)
+        }
+    }
+
+    fun recordCompletedPomodoroSession(courseTitle: String? = null) {
+        viewModelScope.launch {
+            val todayKey = PersianCalendar.today().formatShort(persianDigits = false)
+            repository.recordCompletedPomodoroSession(todayKey)
+            val settings = repository.settingsFlow.first()
+            if (settings.notificationsEnabled) {
+                val desc = if (!courseTitle.isNullOrBlank()) {
+                    "یک جلسه تمرکز روی «$courseTitle» کامل شد! وقت یک استراحت کوتاه است."
+                } else {
+                    "یک جلسه تمرکز پومودورو کامل شد! وقت یک استراحت کوتاه است."
+                }
+                NotificationHelper.sendNotification(
+                    getApplication(),
+                    5001,
+                    "آفرین! جلسه تمرکز تمام شد",
+                    desc
+                )
+            }
+            statusSnackbarFlow.value = "جلسه تمرکز با موفقیت ثبت شد"
+        }
+    }
+
     fun setFunnyMessagesEnabled(enabled: Boolean) = viewModelScope.launch {
         repository.setFunnyMessagesEnabled(enabled)
         if (!enabled) funnyMessageFlow.value = null
@@ -821,5 +1012,101 @@ class PildarViewModel(application: Application) : AndroidViewModel(application) 
             funnyMessageFlow.value = null
             statusSnackbarFlow.value = "تمام اطلاعات مالی برنامه با موفقیت بازنشانی شد"
         }
+    }
+
+    // --- In-App Private GitHub Release Updater ---
+
+    fun setUpdateGithubRepo(rawInput: String) {
+        viewModelScope.launch {
+            val trimmed = rawInput.trim()
+            if (trimmed.isEmpty()) {
+                repository.setUpdateGithubRepo("")
+                updateStateFlow.value = AppUpdateUiState.Idle
+                statusSnackbarFlow.value = "آدرس ریپو بازنشانی شد"
+                return@launch
+            }
+            val normalized = AppUpdateManager.normalizeRepoSlug(trimmed)
+            if (normalized.isEmpty()) {
+                statusSnackbarFlow.value = "فرمت صحیح نیست؛ مثال: username/hedi-bank"
+                return@launch
+            }
+            repository.setUpdateGithubRepo(normalized)
+            statusSnackbarFlow.value = "ریپوی آپدیت ذخیره شد: $normalized"
+            checkForAppUpdate(manual = true, overrideRepo = normalized)
+        }
+    }
+
+    fun checkForAppUpdate(manual: Boolean = true, overrideRepo: String? = null) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val settings = repository.settingsFlow.first()
+            val effectiveRepo = overrideRepo
+                ?: AppUpdateManager.resolveEffectiveRepo(settings.updateGithubRepo)
+            if (effectiveRepo.isEmpty()) {
+                updateStateFlow.value = AppUpdateUiState.NotConfigured
+                if (manual) {
+                    statusSnackbarFlow.value = "ابتدا آدرس ریپو GitHub را در تنظیمات آپدیت وارد کنید"
+                }
+                return@launch
+            }
+            updateStateFlow.value = AppUpdateUiState.Checking
+            val result = AppUpdateManager.checkLatestRelease(effectiveRepo)
+            updateStateFlow.value = result
+            if (manual) {
+                when (result) {
+                    is AppUpdateUiState.UpdateAvailable -> {
+                        statusSnackbarFlow.value = "نسخه جدید ${result.info.tagName} آماده دانلود است"
+                    }
+                    is AppUpdateUiState.UpToDate -> {
+                        statusSnackbarFlow.value = "برنامه به‌روز است (نسخه ${result.currentVersion})"
+                    }
+                    is AppUpdateUiState.Error -> {
+                        statusSnackbarFlow.value = result.messageFa
+                    }
+                    else -> Unit
+                }
+            }
+        }
+    }
+
+    fun downloadAndInstallUpdate(info: AppUpdateInfo) {
+        viewModelScope.launch {
+            updateStateFlow.value = AppUpdateUiState.Downloading(info, 1)
+            val result = AppUpdateManager.downloadUpdateApk(
+                context = getApplication(),
+                info = info,
+                onProgress = { pct ->
+                    updateStateFlow.value = AppUpdateUiState.Downloading(info, pct)
+                }
+            )
+            result.fold(
+                onSuccess = { apkFile ->
+                    updateStateFlow.value = AppUpdateUiState.ReadyToInstall(info, apkFile)
+                    installDownloadedApk(info, apkFile)
+                },
+                onFailure = { err ->
+                    updateStateFlow.value = AppUpdateUiState.Error(
+                        err.message ?: "خطا در دانلود فایل آپدیت"
+                    )
+                    statusSnackbarFlow.value = err.message ?: "خطا در دانلود فایل آپدیت"
+                }
+            )
+        }
+    }
+
+    fun installDownloadedApk(info: AppUpdateInfo, apkFile: File) {
+        val launched = runCatching {
+            AppUpdateManager.launchApkInstaller(getApplication(), apkFile)
+        }.getOrElse {
+            statusSnackbarFlow.value = "امکان باز کردن نصب‌کننده نبود؛ از لینک دانلود استفاده کنید"
+            false
+        }
+        updateStateFlow.value = AppUpdateUiState.ReadyToInstall(info, apkFile)
+        if (!launched) {
+            statusSnackbarFlow.value = "اجازه نصب از این برنامه را در تنظیمات اندروید فعال کنید و دوباره «نصب» را بزنید"
+        }
+    }
+
+    fun openUpdateReleasePage(url: String) {
+        AppUpdateManager.openReleasePage(getApplication(), url)
     }
 }

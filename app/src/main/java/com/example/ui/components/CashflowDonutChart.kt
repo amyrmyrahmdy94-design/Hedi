@@ -263,7 +263,7 @@ fun CashflowDonutChartCard(
                         Text(
                             text = selectedSeg.type.shortLabelFa,
                             style = MaterialTheme.typography.labelSmall,
-                            color = Color(selectedSeg.type.colorHex),
+                            color = MaterialTheme.colorScheme.onSurface,
                             fontWeight = FontWeight.Bold,
                             textAlign = TextAlign.Center,
                             maxLines = 1,
@@ -344,7 +344,8 @@ fun CashflowDonutChartCard(
                                         usePersianDigits = usePersianDigits
                                     ),
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = if (isSel) segColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = if (isSel) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -396,7 +397,7 @@ fun CashflowDonutChartCard(
                         ),
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold,
-                        color = activeColor
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                 }
             }

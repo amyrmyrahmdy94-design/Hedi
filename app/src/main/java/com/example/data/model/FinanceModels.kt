@@ -40,27 +40,27 @@ enum class TransactionCategory(
     val icon: ImageVector,
     val colorHex: Long
 ) {
-    // Income categories (Section 5)
-    SALARY("salary", "حقوق", TransactionType.INCOME, Icons.Rounded.Payments, 0xFF0D9488),
-    SALES("sales", "فروش", TransactionType.INCOME, Icons.Rounded.Storefront, 0xFF0F766E),
-    GIFT("gift", "هدیه", TransactionType.INCOME, Icons.Rounded.CardGiftcard, 0xFF14B8A6),
-    INVESTMENT("investment", "سرمایه‌گذاری", TransactionType.INCOME, Icons.Rounded.TrendingUp, 0xFF0284C7),
-    OTHER_INCOME("other_income", "سایر درآمدها", TransactionType.INCOME, Icons.Rounded.AccountBalanceWallet, 0xFF2A9D8F),
+    // Income categories (Pastel palette)
+    SALARY("salary", "حقوق", TransactionType.INCOME, Icons.Rounded.Payments, 0xFF98E2C6),
+    SALES("sales", "فروش", TransactionType.INCOME, Icons.Rounded.Storefront, 0xFFA3E4D7),
+    GIFT("gift", "هدیه", TransactionType.INCOME, Icons.Rounded.CardGiftcard, 0xFFF8C3D8),
+    INVESTMENT("investment", "سرمایه‌گذاری", TransactionType.INCOME, Icons.Rounded.TrendingUp, 0xFFA7D8F5),
+    OTHER_INCOME("other_income", "سایر درآمدها", TransactionType.INCOME, Icons.Rounded.AccountBalanceWallet, 0xFFCBE8B8),
 
-    // Expense categories (Section 5)
-    FOOD("food", "خوراک", TransactionType.EXPENSE, Icons.Rounded.Restaurant, 0xFFC26A3D),
-    CLOTHING("clothing", "پوشاک", TransactionType.EXPENSE, Icons.Rounded.Checkroom, 0xFF9C5221),
-    TRANSPORT("transport", "حمل‌ونقل", TransactionType.EXPENSE, Icons.Rounded.DirectionsBus, 0xFF0D9488),
-    ENTERTAINMENT("entertainment", "تفریح", TransactionType.EXPENSE, Icons.Rounded.SportsEsports, 0xFFD97706),
-    SHOPPING("shopping", "خرید", TransactionType.EXPENSE, Icons.Rounded.ShoppingBag, 0xFFB45309),
-    HOUSING("housing", "خانه", TransactionType.EXPENSE, Icons.Rounded.Home, 0xFF7C4A2D),
-    HEALTH("health", "درمان", TransactionType.EXPENSE, Icons.Rounded.LocalHospital, 0xFFDC564A),
-    EDUCATION("education", "آموزش", TransactionType.EXPENSE, Icons.Rounded.School, 0xFF2563EB),
-    BILLS("bills", "قبوض", TransactionType.EXPENSE, Icons.Rounded.ReceiptLong, 0xFF64748B),
-    OTHER_EXPENSE("other_expense", "سایر هزینه‌ها", TransactionType.EXPENSE, Icons.Rounded.MoreHoriz, 0xFF8C735B),
+    // Expense categories (Pastel macaron palette)
+    FOOD("food", "خوراک", TransactionType.EXPENSE, Icons.Rounded.Restaurant, 0xFFFFC6A5),
+    CLOTHING("clothing", "پوشاک", TransactionType.EXPENSE, Icons.Rounded.Checkroom, 0xFFE2B6E8),
+    TRANSPORT("transport", "حمل‌ونقل", TransactionType.EXPENSE, Icons.Rounded.DirectionsBus, 0xFFB4CCF5),
+    ENTERTAINMENT("entertainment", "تفریح", TransactionType.EXPENSE, Icons.Rounded.SportsEsports, 0xFFFDE6A8),
+    SHOPPING("shopping", "خرید", TransactionType.EXPENSE, Icons.Rounded.ShoppingBag, 0xFFFFB7C5),
+    HOUSING("housing", "خانه", TransactionType.EXPENSE, Icons.Rounded.Home, 0xFFE6CCB2),
+    HEALTH("health", "درمان", TransactionType.EXPENSE, Icons.Rounded.LocalHospital, 0xFFFFADAD),
+    EDUCATION("education", "آموزش", TransactionType.EXPENSE, Icons.Rounded.School, 0xFFCDB4DB),
+    BILLS("bills", "قبوض", TransactionType.EXPENSE, Icons.Rounded.ReceiptLong, 0xFFB8D4E3),
+    OTHER_EXPENSE("other_expense", "سایر هزینه‌ها", TransactionType.EXPENSE, Icons.Rounded.MoreHoriz, 0xFFDCC6CE),
 
     // Transfer category
-    TRANSFER_INTERNAL("transfer", "انتقال وجه", TransactionType.TRANSFER, Icons.Rounded.SwapHoriz, 0xFF6B5344);
+    TRANSFER_INTERNAL("transfer", "انتقال وجه", TransactionType.TRANSFER, Icons.Rounded.SwapHoriz, 0xFFB7E4E0);
 
     val color: Color get() = Color(colorHex)
 
@@ -138,6 +138,43 @@ enum class AppThemeMode(val titleFa: String) {
     companion object {
         fun fromName(name: String): AppThemeMode =
             entries.firstOrNull { it.name == name } ?: LIGHT
+    }
+}
+
+enum class AppAccentPalette(
+    val titleFa: String,
+    val primaryHex: Long,
+    val secondaryHex: Long,
+    val tertiaryHex: Long
+) {
+    COPPER("مسی کلاسیک", 0xFFE58454, 0xFF2DD4BF, 0xFFEDB44C),
+    PASTEL("پاستیلی رویایی", 0xFFF2A2B4, 0xFF8CD9C3, 0xFFC5A8E8),
+    ROYAL_PLUM("یاقوتی بنفش", 0xFFBA7BF2, 0xFFF472B6, 0xFFF5B85C),
+    EMERALD("زمردی", 0xFF2BB67E, 0xFFE59B4D, 0xFF56C2D6),
+    OCEAN("اقیانوسی", 0xFF3898E8, 0xFFF0805E, 0xFF39C6B8);
+
+    companion object {
+        fun fromName(name: String): AppAccentPalette =
+            entries.firstOrNull { it.name == name } ?: COPPER
+    }
+}
+
+enum class TaskColorTag(
+    val key: String,
+    val labelFa: String,
+    val colorHex: Long
+) {
+    COPPER("copper", "عمومی", 0xFFE58454),
+    STUDY("study", "درس و مطالعه", 0xFF2DD4BF),
+    FINANCE("finance", "مالی و خرید", 0xFFEDB44C),
+    PERSONAL("personal", "شخصی", 0xFFC084FC),
+    URGENT("urgent", "فوری و مهم", 0xFFF07B63);
+
+    val color: Color get() = Color(colorHex)
+
+    companion object {
+        fun fromKey(key: String): TaskColorTag =
+            entries.firstOrNull { it.key == key } ?: COPPER
     }
 }
 

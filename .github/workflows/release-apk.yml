@@ -8,9 +8,14 @@ on:
         required: false
         default: true
         type: boolean
+      publish_github_release:
+        description: "انتشار خودکار در GitHub Releases برای آپدیت داخل برنامه"
+        required: false
+        default: true
+        type: boolean
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: release-apk-${{ github.ref }}
@@ -153,6 +158,7 @@ jobs:
           KEYSTORE_PATH: ${{ steps.validate_signing.outputs.keystore_path }}
           STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          UPDATE_GITHUB_REPO: ${{ github.repository }}
         run: ./gradlew :app:assembleRelease --no-daemon
 
       - name: Discover Release APK & verify signature with apksigner
@@ -232,6 +238,29 @@ jobs:
           path: ${{ steps.verify_apk.outputs.artifact_dir }}/*.apk
           retention-days: 30
           if-no-files-found: error
+
+      - name: Publish GitHub Release (for in-app auto-update)
+        if: ${{ inputs.publish_github_release }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          VERSION_NAME="$(sed -n 's/.*versionName[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' app/build.gradle.kts | head -n 1)"
+          if [ -z "$VERSION_NAME" ]; then
+            echo "::error::Could not read versionName from app/build.gradle.kts"
+            exit 1
+          fi
+          TAG="v${VERSION_NAME}"
+          APK_PATH="${{ steps.verify_apk.outputs.artifact_dir }}/${{ steps.verify_apk.outputs.apk_filename }}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK_PATH" --clobber
+          else
+            gh release create "$TAG" "$APK_PATH" \
+              --title "Hedi Bank ${TAG}" \
+              --notes "نسخه جدید Hedi Bank (${TAG}) آماده نصب است."
+          fi
+          echo "Published GitHub Release ${TAG} with signed APK."
 
       - name: Clean up temporary keystore files
         if: always()

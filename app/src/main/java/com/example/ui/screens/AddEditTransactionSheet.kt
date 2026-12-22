@@ -59,6 +59,7 @@ import java.util.Calendar
 fun AddEditTransactionSheet(
     initialType: TransactionType,
     initialAmountToman: Long? = null,
+    initialTimestampMillis: Long? = null,
     editingTransaction: TransactionEntity?,
     goals: List<FinancialGoalEntity>,
     usePersianDigits: Boolean,
@@ -101,7 +102,9 @@ fun AddEditTransactionSheet(
     }
     var selectedJalaliDate by remember {
         mutableStateOf(
-            PersianCalendar.toJalali(editingTransaction?.timestampMillis ?: System.currentTimeMillis())
+            PersianCalendar.toJalali(
+                editingTransaction?.timestampMillis ?: initialTimestampMillis ?: System.currentTimeMillis()
+            )
         )
     }
     var timeInput by remember {

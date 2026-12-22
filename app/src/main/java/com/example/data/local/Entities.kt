@@ -78,7 +78,8 @@ data class TaskEntity(
     val isCompleted: Boolean = false,
     val reminderAtMillis: Long? = null,
     val isExpanded: Boolean = true,
-    val createdAtMillis: Long = System.currentTimeMillis()
+    val createdAtMillis: Long = System.currentTimeMillis(),
+    val colorTag: String = "copper"
 )
 
 @Entity(
@@ -100,3 +101,17 @@ data class SubtaskEntity(
     val isCompleted: Boolean = false,
     val sortOrder: Int = 0
 )
+
+@Entity(tableName = "study_classes")
+data class StudyClassEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0L,
+    val title: String,
+    val dayOfWeek: Int, // 0 = شنبه, 1 = یک‌شنبه, ..., 6 = جمعه
+    val startTime: String, // e.g. "08:00"
+    val endTime: String,   // e.g. "09:30"
+    val location: String = "",
+    val instructor: String = "",
+    val colorTag: String = "study",
+    val createdAtMillis: Long = System.currentTimeMillis()
+)
+

@@ -53,6 +53,7 @@ import com.example.core.PersianCalendar
 import com.example.core.PersianFormatters
 import com.example.core.ReportPeriod
 import com.example.data.local.BudgetEntity
+import com.example.data.local.FinancialGoalEntity
 import com.example.data.model.TransactionCategory
 import com.example.ui.components.BlendedCatPawBadge
 import com.example.ui.components.BudgetProgressItem
@@ -65,6 +66,7 @@ import com.example.ui.components.InteractiveFinanceLineChart
 import com.example.ui.components.JalaliDatePickerDialog
 import com.example.ui.components.PildarCard
 import com.example.ui.components.SectionHeader
+import com.example.ui.components.SmartIncomeSplitterCard
 import com.example.ui.theme.LocalPildarColors
 import com.example.viewmodel.PildarUiState
 import kotlin.math.abs
@@ -76,6 +78,8 @@ fun AnalyticsScreen(
     onDeleteBudget: (BudgetEntity) -> Unit,
     onUpdateCashOnHand: (Long) -> Unit,
     onOpenCalculator: () -> Unit,
+    onApplySmartIncomeSplit: (spendingLimitToman: Long, needsPct: Int, wantsPct: Int, savingsPct: Int) -> Unit = { _, _, _, _ -> },
+    onAllocateSavingsToGoal: (goal: FinancialGoalEntity, savingsToman: Long) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier
 ) {
     val settings = state.settings
@@ -200,6 +204,23 @@ fun AnalyticsScreen(
                 subtitle = "بازه: ${selectedChartRange.labelFa} • تفکیک ۶ بخش مالی",
                 onEditCashOnHand = { showCashDialog = true },
                 onEditBudgetAllocation = { showBudgetDialog = true }
+            )
+        }
+
+        // Smart Income Splitter Tool (50/30/20 & custom rules)
+        item {
+            SmartIncomeSplitterCard(
+                monthlyIncomeToman = state.monthlySummary.totalIncome.takeIf { it > 0L }
+                    ?: state.overallSummary.totalIncome,
+                goals = state.goals,
+                initialNeedsPct = settings.splitNeedsPercent,
+                initialWantsPct = settings.splitWantsPercent,
+                initialSavingsPct = settings.splitSavingsPercent,
+                showRial = settings.showRialInsteadOfToman,
+                usePersianDigits = settings.usePersianDigits,
+                hideBalances = settings.hideBalances,
+                onApplyBudget = onApplySmartIncomeSplit,
+                onAllocateSavingsToGoal = onAllocateSavingsToGoal
             )
         }
 

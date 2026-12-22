@@ -184,3 +184,28 @@ interface TaskDao {
     @Query("DELETE FROM tasks")
     suspend fun clearAllTasks()
 }
+
+@Dao
+interface StudyClassDao {
+    @Query("SELECT * FROM study_classes ORDER BY dayOfWeek ASC, startTime ASC, id ASC")
+    fun observeAll(): Flow<List<StudyClassEntity>>
+
+    @Query("SELECT * FROM study_classes ORDER BY dayOfWeek ASC, startTime ASC, id ASC")
+    suspend fun getAllOnce(): List<StudyClassEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(entity: StudyClassEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(entities: List<StudyClassEntity>)
+
+    @Update
+    suspend fun update(entity: StudyClassEntity)
+
+    @Delete
+    suspend fun delete(entity: StudyClassEntity)
+
+    @Query("DELETE FROM study_classes")
+    suspend fun clearAll()
+}
+

@@ -56,8 +56,64 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.util.LruCache
+import androidx.annotation.DrawableRes
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
 import com.example.R
 import com.example.ui.theme.LocalPildarColors
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+private object SampledBitmapCache {
+    private val cache = LruCache<String, ImageBitmap>(8)
+    fun get(resId: Int, targetPx: Int): ImageBitmap? = cache.get("$resId:$targetPx")
+    fun put(resId: Int, targetPx: Int, bitmap: ImageBitmap) {
+        cache.put("$resId:$targetPx", bitmap)
+    }
+}
+
+@Composable
+fun rememberSampledImageBitmap(
+    @DrawableRes resId: Int,
+    targetPx: Int
+): ImageBitmap? {
+    val context = LocalContext.current
+    val cached = SampledBitmapCache.get(resId, targetPx)
+    return produceState<ImageBitmap?>(initialValue = cached, resId, targetPx) {
+        if (cached != null) {
+            value = cached
+            return@produceState
+        }
+        val decoded = withContext(Dispatchers.IO) {
+            runCatching {
+                val res = context.resources
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeResource(res, resId, bounds)
+                var sampleSize = 1
+                val maxSide = maxOf(bounds.outWidth, bounds.outHeight)
+                if (maxSide > targetPx) {
+                    while (maxSide / (sampleSize * 2) >= targetPx) {
+                        sampleSize *= 2
+                    }
+                }
+                val opts = BitmapFactory.Options().apply {
+                    inSampleSize = sampleSize
+                    inPreferredConfig = Bitmap.Config.RGB_565
+                }
+                BitmapFactory.decodeResource(res, resId, opts)?.asImageBitmap()
+            }.getOrNull()
+        }
+        if (decoded != null) {
+            SampledBitmapCache.put(resId, targetPx, decoded)
+            value = decoded
+        }
+    }.value
+}
 
 /**
  * Framed luminous Hedi Bank Cat-Crest Shield Emblem with pointed cat ears, subtle whiskers,
@@ -133,15 +189,21 @@ fun BlendedCatPawBadge(
                 ),
             contentAlignment = Alignment.Center
         ) {
-            Image(
-                painter = painterResource(id = R.drawable.img_hedi_cat_paw_1797158343788),
-                contentDescription = "نشان پنجه گربه ترکیبی Hedi Bank",
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(2.5.dp)
-                    .clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp, bottomStart = 19.dp, bottomEnd = 19.dp))
+            val pawBitmap = rememberSampledImageBitmap(
+                resId = R.drawable.img_hedi_cat_paw_1797158343788,
+                targetPx = 192
             )
+            if (pawBitmap != null) {
+                Image(
+                    bitmap = pawBitmap,
+                    contentDescription = "نشان پنجه گربه ترکیبی Hedi Bank",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(2.5.dp)
+                        .clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp, bottomStart = 19.dp, bottomEnd = 19.dp))
+                )
+            }
         }
     }
 }

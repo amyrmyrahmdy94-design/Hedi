@@ -71,29 +71,38 @@ fun PildarCard(
     content: @Composable () -> Unit
 ) {
     val isDark = LocalPildarColors.current.isDark
-    val sheenTop = if (isDark) Color(0x18FFE2C8) else Color(0x99FFFFFF)
-    val sheenMid = if (isDark) Color(0x06000000) else Color(0x0CFAD5B8)
-    val sheenBottom = if (isDark) Color(0x0A000000) else Color(0x1CE3B997)
-    val rimHighlight = if (isDark) Color(0xFFFFD4B0) else MaterialTheme.colorScheme.primary
-    val borderBrush = Brush.linearGradient(
-        colors = listOf(
-            rimHighlight.copy(alpha = if (isDark) 0.42f else 0.45f),
-            borderColor.copy(alpha = if (isDark) 0.85f else 0.92f),
-            MaterialTheme.colorScheme.tertiary.copy(alpha = if (isDark) 0.34f else 0.38f)
+    val primary = MaterialTheme.colorScheme.primary
+    val secondary = MaterialTheme.colorScheme.secondary
+    val tertiary = MaterialTheme.colorScheme.tertiary
+
+    val borderBrush = remember(isDark, primary, tertiary, borderColor) {
+        val rimHighlight = primary.copy(alpha = if (isDark) 0.42f else 0.44f)
+        Brush.linearGradient(
+            colors = listOf(
+                rimHighlight,
+                borderColor.copy(alpha = if (isDark) 0.78f else 0.88f),
+                tertiary.copy(alpha = if (isDark) 0.34f else 0.38f)
+            )
         )
-    )
+    }
+    val sheenBrush = remember(isDark, primary, secondary, tertiary) {
+        val sheenTop = if (isDark) primary.copy(alpha = 0.08f) else Color(0xA6FFFFFF)
+        val sheenMid = if (isDark) Color.Transparent else primary.copy(alpha = 0.03f)
+        val sheenBottom = if (isDark) tertiary.copy(alpha = 0.05f) else secondary.copy(alpha = 0.06f)
+        Brush.verticalGradient(colors = listOf(sheenTop, sheenMid, sheenBottom))
+    }
 
     Card(
         modifier = if (onClick != null) modifier.clip(RoundedCornerShape(24.dp)).clickable(onClick = onClick) else modifier,
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = containerColor),
-        border = BorderStroke(if (isDark) 1.15.dp else 1.25.dp, borderBrush),
-        elevation = CardDefaults.cardElevation(defaultElevation = if (isDark) 4.dp else 3.dp)
+        border = BorderStroke(if (isDark) 1.1.dp else 1.2.dp, borderBrush),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (isDark) 3.dp else 2.dp)
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(Brush.verticalGradient(colors = listOf(sheenTop, sheenMid, sheenBottom)))
+                .background(sheenBrush)
         ) {
             content()
         }
