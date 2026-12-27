@@ -16,8 +16,8 @@ android {
     applicationId = "com.aistudio.pildar.kzmwqx"
     minSdk = 24
     targetSdk = 36
-    versionCode = 2
-    versionName = "1.1"
+    versionCode = 3
+    versionName = "1.2"
 
     val updateGithubRepo = (System.getenv("UPDATE_GITHUB_REPO") ?: "")
       .trim()

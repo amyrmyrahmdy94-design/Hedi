@@ -30,6 +30,7 @@ import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.FileDownload
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Mood
 import androidx.compose.material.icons.rounded.Notifications
@@ -116,6 +117,7 @@ fun SettingsScreen(
     onInstallDownloadedApk: (AppUpdateInfo, File) -> Unit = { _, _ -> },
     onOpenUpdateReleasePage: (String) -> Unit = {},
     onSaveUpdateGithubRepo: (String) -> Unit = {},
+    onLoadReleaseHistory: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -125,6 +127,7 @@ fun SettingsScreen(
     var showResetConfirmDialog by remember { mutableStateOf(false) }
     var showAboutDialog by remember { mutableStateOf(false) }
     var showRepoConfigDialog by remember { mutableStateOf(false) }
+    var showReleasesDialog by remember { mutableStateOf(false) }
     var providerUrlInput by remember(settings.authorizedPriceProviderUrl) {
         mutableStateOf(settings.authorizedPriceProviderUrl)
     }
@@ -698,6 +701,19 @@ fun SettingsScreen(
                         Text("تنظیم ریپو", style = MaterialTheme.typography.labelSmall)
                     }
                 }
+                OutlinedButton(
+                    onClick = {
+                        showReleasesDialog = true
+                        onLoadReleaseHistory()
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("open_releases_history_button")
+                ) {
+                    Icon(Icons.Rounded.History, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("تاریخچه نسخه‌ها (Releases)", style = MaterialTheme.typography.labelSmall)
+                }
             }
         }
 
@@ -793,6 +809,142 @@ fun SettingsScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showRepoConfigDialog = false }) { Text("انصراف") }
+            }
+        )
+    }
+
+    if (showReleasesDialog) {
+        AlertDialog(
+            onDismissRequest = { showReleasesDialog = false },
+            title = { Text("تاریخچه نسخه‌ها (Releases)") },
+            text = {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    if (state.isLoadingReleaseHistory) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                            Text("در حال دریافت لیست نسخه‌ها...", style = MaterialTheme.typography.bodySmall)
+                        }
+                    } else if (!state.releaseHistoryError.isNullOrBlank()) {
+                        Text(
+                            text = state.releaseHistoryError,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    } else if (state.releaseHistory.isEmpty()) {
+                        Text(
+                            text = "هنوز هیچ نسخه منتشرشده‌ای در بخش Releases پیدا نشد.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(290.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            items(state.releaseHistory.size) { index ->
+                                val rel = state.releaseHistory[index]
+                                val isCurrent = rel.versionName == BuildConfig.VERSION_NAME
+                                val isLatest = index == 0
+                                val sizeMb = if (rel.apkSizeBytes > 0L) {
+                                    "%.1f MB".format(rel.apkSizeBytes / (1024.0 * 1024.0))
+                                } else ""
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(
+                                            if (isLatest) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
+                                            else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                                        )
+                                        .border(
+                                            1.dp,
+                                            if (isLatest) MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+                                            else MaterialTheme.colorScheme.outlineVariant,
+                                            RoundedCornerShape(14.dp)
+                                        )
+                                        .padding(10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = rel.tagName,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        val badgeText = when {
+                                            isLatest && isCurrent -> "آخرین • نصب‌شده"
+                                            isLatest -> "جدیدترین"
+                                            isCurrent -> "نصب‌شده"
+                                            else -> "آرشیو"
+                                        }
+                                        Text(
+                                            text = badgeText,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (isLatest) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    val meta = listOf(rel.publishedAt, sizeMb).filter { it.isNotBlank() }.joinToString(" • ")
+                                    if (meta.isNotBlank()) {
+                                        Text(
+                                            text = meta,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    if (rel.releaseNotes.isNotBlank()) {
+                                        Text(
+                                            text = rel.releaseNotes,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 3,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        if (rel.apkDownloadUrl.isNotBlank()) {
+                                            TextButton(
+                                                onClick = {
+                                                    showReleasesDialog = false
+                                                    onDownloadAndInstallUpdate(rel)
+                                                }
+                                            ) {
+                                                Text("دانلود و نصب", style = MaterialTheme.typography.labelSmall)
+                                            }
+                                        }
+                                        if (rel.releasePageUrl.isNotBlank()) {
+                                            TextButton(onClick = { onOpenUpdateReleasePage(rel.releasePageUrl) }) {
+                                                Text("مشاهده در گیت‌هاب", style = MaterialTheme.typography.labelSmall)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = onLoadReleaseHistory) { Text("بروزرسانی لیست") }
+            },
+            dismissButton = {
+                Button(onClick = { showReleasesDialog = false }) { Text("بستن") }
             }
         )
     }

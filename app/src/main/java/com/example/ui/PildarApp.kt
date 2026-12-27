@@ -391,7 +391,8 @@ fun PildarApp(
                                 onDownloadAndInstallUpdate = { viewModel.downloadAndInstallUpdate(it) },
                                 onInstallDownloadedApk = { info, file -> viewModel.installDownloadedApk(info, file) },
                                 onOpenUpdateReleasePage = { viewModel.openUpdateReleasePage(it) },
-                                onSaveUpdateGithubRepo = { viewModel.setUpdateGithubRepo(it) }
+                                onSaveUpdateGithubRepo = { viewModel.setUpdateGithubRepo(it) },
+                                onLoadReleaseHistory = { viewModel.loadReleaseHistory() }
                             )
                         }
 

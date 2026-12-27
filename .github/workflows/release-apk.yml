@@ -13,6 +13,11 @@ on:
         required: false
         default: true
         type: boolean
+      release_notes:
+        description: "توضیحات تغییرات این نسخه (نمایش در بخش Releases و داخل برنامه)"
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: write
@@ -234,33 +239,45 @@ jobs:
       - name: Upload verified Signed Release APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: HediBank-release-apk
+          name: HediBank-release-apk-build-${{ github.run_number }}
           path: ${{ steps.verify_apk.outputs.artifact_dir }}/*.apk
-          retention-days: 30
+          retention-days: 90
           if-no-files-found: error
 
-      - name: Publish GitHub Release (for in-app auto-update)
+      - name: Publish GitHub Release (keep all previous versions saved)
         if: ${{ inputs.publish_github_release }}
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          CUSTOM_NOTES: ${{ inputs.release_notes }}
         run: |
           set -euo pipefail
           VERSION_NAME="$(sed -n 's/.*versionName[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' app/build.gradle.kts | head -n 1)"
+          VERSION_CODE="$(sed -n 's/.*versionCode[[:space:]]*=[[:space:]]*\([0-9][0-9]*\).*/\1/p' app/build.gradle.kts | head -n 1)"
           if [ -z "$VERSION_NAME" ]; then
             echo "::error::Could not read versionName from app/build.gradle.kts"
             exit 1
           fi
-          TAG="v${VERSION_NAME}"
-          APK_PATH="${{ steps.verify_apk.outputs.artifact_dir }}/${{ steps.verify_apk.outputs.apk_filename }}"
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$APK_PATH" --clobber
+          BASE_TAG="v${VERSION_NAME}"
+          if gh release view "$BASE_TAG" >/dev/null 2>&1; then
+            TAG="${BASE_TAG}-build${GITHUB_RUN_NUMBER}"
           else
-            gh release create "$TAG" "$APK_PATH" \
-              --title "Hedi Bank ${TAG}" \
-              --notes "نسخه جدید Hedi Bank (${TAG}) آماده نصب است."
+            TAG="${BASE_TAG}"
           fi
-          echo "Published GitHub Release ${TAG} with signed APK."
+          SRC_APK="${{ steps.verify_apk.outputs.artifact_dir }}/${{ steps.verify_apk.outputs.apk_filename }}"
+          VERSIONED_APK="${RUNNER_TEMP}/HediBank-${TAG}.apk"
+          cp "$SRC_APK" "$VERSIONED_APK"
+          if [ -n "${CUSTOM_NOTES:-}" ]; then
+            NOTES="$CUSTOM_NOTES"
+          else
+            NOTES="نسخه ${TAG} (ساخت ${VERSION_CODE:-?}) — بیلد شماره ${GITHUB_RUN_NUMBER} از Hedi Bank."
+          fi
+          gh release create "$TAG" "$VERSIONED_APK" \
+            --title "Hedi Bank ${TAG}" \
+            --notes "$NOTES" \
+            --latest
+          rm -f "$VERSIONED_APK"
+          echo "Published new permanent GitHub Release ${TAG} (previous releases preserved)."
 
       - name: Clean up temporary keystore files
         if: always()

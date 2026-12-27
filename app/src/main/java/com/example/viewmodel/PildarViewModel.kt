@@ -75,7 +75,10 @@ data class PildarUiState(
     val isSettingsLoaded: Boolean = false,
     val celebrationTriggerId: Long = 0L,
     val celebrationMessage: String? = null,
-    val updateState: AppUpdateUiState = AppUpdateUiState.Idle
+    val updateState: AppUpdateUiState = AppUpdateUiState.Idle,
+    val releaseHistory: List<AppUpdateInfo> = emptyList(),
+    val isLoadingReleaseHistory: Boolean = false,
+    val releaseHistoryError: String? = null
 )
 
 class PildarViewModel(application: Application) : AndroidViewModel(application) {
@@ -90,6 +93,8 @@ class PildarViewModel(application: Application) : AndroidViewModel(application) 
     private val isSyncingPricesFlow = MutableStateFlow(false)
     private val celebrationFlow = MutableStateFlow<Pair<Long, String?>>(0L to null)
     private val updateStateFlow = MutableStateFlow<AppUpdateUiState>(AppUpdateUiState.Idle)
+    private val releaseHistoryStateFlow =
+        MutableStateFlow(Triple<List<AppUpdateInfo>, Boolean, String?>(emptyList(), false, null))
 
     private data class CoreDataBundle(
         val settings: UserSettings,
@@ -197,6 +202,13 @@ class PildarViewModel(application: Application) : AndroidViewModel(application) 
         }
         .combine(updateStateFlow) { baseState, updateState ->
             baseState.copy(updateState = updateState)
+        }
+        .combine(releaseHistoryStateFlow) { baseState, (items, loading, error) ->
+            baseState.copy(
+                releaseHistory = items,
+                isLoadingReleaseHistory = loading,
+                releaseHistoryError = error
+            )
         }.stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000L),
@@ -1065,6 +1077,35 @@ class PildarViewModel(application: Application) : AndroidViewModel(application) 
                     else -> Unit
                 }
             }
+        }
+    }
+
+    fun loadReleaseHistory() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val settings = repository.settingsFlow.first()
+            val effectiveRepo = AppUpdateManager.resolveEffectiveRepo(settings.updateGithubRepo)
+            if (effectiveRepo.isEmpty()) {
+                releaseHistoryStateFlow.value = Triple(
+                    emptyList(),
+                    false,
+                    "ابتدا آدرس ریپو GitHub را تنظیم کنید."
+                )
+                return@launch
+            }
+            releaseHistoryStateFlow.value = Triple(releaseHistoryStateFlow.value.first, true, null)
+            val result = AppUpdateManager.fetchReleaseHistory(effectiveRepo)
+            result.fold(
+                onSuccess = { items ->
+                    releaseHistoryStateFlow.value = Triple(items, false, null)
+                },
+                onFailure = { err ->
+                    releaseHistoryStateFlow.value = Triple(
+                        releaseHistoryStateFlow.value.first,
+                        false,
+                        err.message ?: "خطا در دریافت تاریخچه نسخه‌ها"
+                    )
+                }
+            )
         }
     }
 

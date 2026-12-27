@@ -16,6 +16,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import org.json.JSONArray
 import org.json.JSONObject
 
 data class AppUpdateInfo(
@@ -25,7 +26,8 @@ data class AppUpdateInfo(
     val apkDownloadUrl: String,
     val apkFileName: String,
     val apkSizeBytes: Long,
-    val releasePageUrl: String
+    val releasePageUrl: String,
+    val publishedAt: String = ""
 )
 
 sealed interface AppUpdateUiState {
@@ -179,12 +181,85 @@ object AppUpdateManager {
                         apkDownloadUrl = apkUrl,
                         apkFileName = apkName.ifBlank { "HediBank-$tagName.apk" },
                         apkSizeBytes = apkSize,
-                        releasePageUrl = htmlUrl
+                        releasePageUrl = htmlUrl,
+                        publishedAt = json.optString("published_at").take(10)
                     )
                 )
             }
         } catch (_: Exception) {
             AppUpdateUiState.Error("اتصال اینترنت برقرار نشد یا دسترسی به GitHub ممکن نیست.")
+        }
+    }
+
+    /**
+     * Fetches all published (non-draft) GitHub Releases so users can browse and download
+     * both the latest build and previously archived versions.
+     */
+    suspend fun fetchReleaseHistory(repoSlug: String): Result<List<AppUpdateInfo>> = withContext(Dispatchers.IO) {
+        val normalized = normalizeRepoSlug(repoSlug)
+        if (normalized.isEmpty()) {
+            return@withContext Result.failure(IllegalStateException("آدرس ریپو GitHub هنوز تنظیم نشده است."))
+        }
+        val apiUrl = "https://api.github.com/repos/$normalized/releases?per_page=20"
+        val request = Request.Builder()
+            .url(apiUrl)
+            .header("Accept", "application/vnd.github+json")
+            .header("User-Agent", "HediBank-Android-Updater")
+            .build()
+        try {
+            httpClient.newCall(request).execute().use { response ->
+                when (response.code) {
+                    404 -> return@withContext Result.failure(
+                        IllegalStateException("بخش Releases پیدا نشد یا ریپو هنوز عمومی نیست.")
+                    )
+                    403 -> return@withContext Result.failure(
+                        IllegalStateException("محدودیت موقت GitHub؛ چند دقیقه دیگر دوباره تلاش کنید.")
+                    )
+                    !in 200..299 -> return@withContext Result.failure(
+                        IllegalStateException("خطا در دریافت تاریخچه نسخه‌ها (کد ${response.code}).")
+                    )
+                }
+                val arr = JSONArray(response.body?.string().orEmpty())
+                val items = buildList {
+                    for (i in 0 until arr.length()) {
+                        val obj = arr.optJSONObject(i) ?: continue
+                        if (obj.optBoolean("draft", false)) continue
+                        val tag = obj.optString("tag_name").trim()
+                        if (tag.isEmpty()) continue
+                        val assets = obj.optJSONArray("assets")
+                        var apkUrl = ""
+                        var apkName = ""
+                        var apkSize = 0L
+                        if (assets != null) {
+                            for (j in 0 until assets.length()) {
+                                val asset = assets.optJSONObject(j) ?: continue
+                                val name = asset.optString("name")
+                                if (name.endsWith(".apk", ignoreCase = true)) {
+                                    apkUrl = asset.optString("browser_download_url")
+                                    apkName = name
+                                    apkSize = asset.optLong("size", 0L)
+                                    break
+                                }
+                            }
+                        }
+                        add(
+                            AppUpdateInfo(
+                                tagName = tag,
+                                versionName = tag.removePrefix("v").removePrefix("V"),
+                                releaseNotes = obj.optString("body").trim(),
+                                apkDownloadUrl = apkUrl,
+                                apkFileName = apkName.ifBlank { "HediBank-$tag.apk" },
+                                apkSizeBytes = apkSize,
+                                releasePageUrl = obj.optString("html_url").trim(),
+                                publishedAt = obj.optString("published_at").take(10)
+                            )
+                        )
+                    }
+                }
+                Result.success(items)
+            }
+        } catch (_: Exception) {
+            Result.failure(IllegalStateException("اتصال اینترنت برقرار نشد یا دسترسی به GitHub ممکن نیست."))
         }
     }
 

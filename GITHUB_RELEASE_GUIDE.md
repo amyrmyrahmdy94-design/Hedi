@@ -5,7 +5,7 @@
 ## مشخصات فنی پروژه
 - **نام برنامه:** `Hedi Bank`
 - **شناسه بسته (`applicationId`):** `com.aistudio.pildar.kzmwqx`
-- **نسخه:** `versionCode = 1` ، `versionName = 1.0`
+- **نسخه:** `versionCode = 3` ، `versionName = 1.2`
 - **سطح API:** `minSdk = 24` ، `targetSdk = 36` ، `compileSdk = 36.1`
 - **سیستم ساخت:** Gradle `9.3.1` + Android Gradle Plugin `9.1.1` + JDK `21`
 - **مجوزها:** فقط `POST_NOTIFICATIONS` (یادآورها) و `INTERNET` (همگام‌سازی اختیاری قیمت‌ها)
@@ -64,7 +64,8 @@ keytool -genkeypair -v \
    - بررسی خودکار وجود هر ۴ Secret، دیکد کلید و صحت رمز و alias قبل از شروع کامپایل
    - اجرای تست‌های واحد و ساخت `assembleRelease`
    - بررسی امضای واقعی با `apksigner verify --verbose --print-certs`
-   - انتشار فقط فایل APK امضاشده در بخش **Artifacts** با نام **`HediBank-release-apk`**
-5. فایل زیپ Artifact را دانلود و استخراج کنید؛ فایل `.apk` داخل آن آماده نصب مستقیم روی گوشی اندرویدی و ارسال به پیشخوان توسعه‌دهندگان کافه بازار است.
+   - انتشار نسخه جدید در بخش **Releases** گیت‌هاب بدون پاک شدن یا بازنویسی نسخه‌های قبلی (هر بیلد با تگ یکتا مثل `v1.1` یا `v1.1-build2` ذخیره می‌شود)
+   - نمایش تاریخچه کامل نسخه‌ها و آپدیت مستقیم داخل تنظیمات برنامه
+5. فایل APK نسخه جدید را از بخش **Releases** دانلود کنید یا در نسخه‌های بعدی اجازه دهید خود برنامه آن را دریافت و نصب کند.
 
 > برای ساخت آزمایشی قبل از تنظیم Secretها، Workflow جداگانه **`Build Debug Test APK (Test Only - Not for Store)`** در همین بخش Actions آماده است.
