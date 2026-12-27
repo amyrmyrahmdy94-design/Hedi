@@ -5,7 +5,7 @@
 ## مشخصات فنی پروژه
 - **نام برنامه:** `Hedi Bank`
 - **شناسه بسته (`applicationId`):** `com.aistudio.pildar.kzmwqx`
-- **نسخه:** `versionCode = 3` ، `versionName = 1.2`
+- **نسخه:** `versionCode = 4` ، `versionName = 1.3`
 - **سطح API:** `minSdk = 24` ، `targetSdk = 36` ، `compileSdk = 36.1`
 - **سیستم ساخت:** Gradle `9.3.1` + Android Gradle Plugin `9.1.1` + JDK `21`
 - **مجوزها:** فقط `POST_NOTIFICATIONS` (یادآورها) و `INTERNET` (همگام‌سازی اختیاری قیمت‌ها)

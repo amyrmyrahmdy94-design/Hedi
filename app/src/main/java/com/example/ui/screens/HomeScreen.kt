@@ -29,10 +29,12 @@ import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Calculate
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.CalendarToday
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.PieChart
@@ -43,12 +45,16 @@ import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -112,7 +118,20 @@ import com.example.ui.theme.FeaturedCopperCardDark
 import com.example.ui.theme.FeaturedCopperCardLight
 import com.example.ui.theme.RoseBadgeBgLight
 import com.example.ui.theme.FeaturedCopperCardDarkEnd
+import com.example.ui.components.obsidianBevelledRimBrush
+import com.example.ui.components.obsidianGlassOverlay
 import com.example.ui.theme.LocalPildarColors
+import com.example.ui.theme.ObsidianBentoArrowBg
+import com.example.ui.theme.ObsidianBentoArrowBorder
+import com.example.ui.theme.ObsidianBentoIconBg
+import com.example.ui.theme.ObsidianFilterChipBg
+import com.example.ui.theme.ObsidianFrostedSilver
+import com.example.ui.theme.ObsidianHeaderPillBg
+import com.example.ui.theme.ObsidianHeroCtaBorder
+import com.example.ui.theme.ObsidianHeroCtaText
+import com.example.ui.theme.ObsidianIceBlue
+import com.example.ui.theme.ObsidianInk
+import com.example.ui.theme.ObsidianSlate
 import com.example.ui.theme.RoseAccentDark
 import com.example.ui.theme.RoseBadgeBgDark
 import com.example.ui.theme.TurquoiseBadgeBgDark
@@ -130,6 +149,8 @@ fun HomeScreen(
     onOpenAnalytics: () -> Unit,
     onOpenStudyHub: () -> Unit,
     onOpenJalaliCalendar: () -> Unit,
+    onOpenJournal: () -> Unit = {},
+    onSetUserDisplayName: (String) -> Unit = {},
     onTransactionClick: (TransactionEntity) -> Unit,
     onUpdateCashOnHand: (Long) -> Unit,
     onTogglePrivacy: () -> Unit,
@@ -140,11 +161,38 @@ fun HomeScreen(
     val settings = state.settings
     val pildarColors = LocalPildarColors.current
     val isDark = pildarColors.isDark
+    val isObsidian = pildarColors.isObsidianGlass
     val todayShort = remember(settings.usePersianDigits) {
         PersianCalendar.today().formatShort(settings.usePersianDigits)
     }
     var selectedOverviewTab by remember { mutableIntStateOf(2) } // 0=روزانه, 1=هفتگی, 2=ماهانه
     var showCashDialog by remember { mutableStateOf(false) }
+    var showNameDialog by remember { mutableStateOf(false) }
+    var nameDraft by remember(settings.userDisplayName) { mutableStateOf(settings.userDisplayName) }
+
+    val (greetingHeadline, dailyWarmLine) = remember(settings.userDisplayName) {
+        val cal = java.util.Calendar.getInstance()
+        val hour = cal.get(java.util.Calendar.HOUR_OF_DAY)
+        val dayOfYear = cal.get(java.util.Calendar.DAY_OF_YEAR)
+        val timeGreeting = when (hour) {
+            in 5..11 -> "صبح بخیر"
+            in 12..15 -> "ظهر بخیر"
+            in 16..20 -> "عصر بخیر"
+            else -> "شب بخیر"
+        }
+        val cleanName = settings.userDisplayName.trim()
+        val headline = if (cleanName.isNotEmpty()) "$timeGreeting، $cleanName" else "$timeGreeting!"
+        val messages = listOf(
+            "امروز هم قدم‌های کوچک اما قشنگ برداریم",
+            "یادت باشه آرامشت از هر خرج و دخلی مهم‌تره",
+            "یه نفس عمیق بکش، همه‌چی تحت کنترله",
+            "هر روزِ خوب با یه برنامه‌ریزی مهربون شروع می‌شه",
+            "مواظب خودت و حالِ دلت باش امروز",
+            "یه لبخند کوچیک بهترین سرمایهٔ امروزه",
+            "اگه امروز سخت بود، حق داری کمی استراحت کنی"
+        )
+        headline to messages[dayOfYear % messages.size]
+    }
 
     val affordableCount = remember(state.products, state.overallSummary.currentBalance, settings.selectedCity) {
         state.products.count { product ->
@@ -155,6 +203,7 @@ fun HomeScreen(
         }
     }
     val activeTasksCount = remember(state.tasks) { state.tasks.count { !it.task.isCompleted } }
+    val journalCount = state.journalEntries.size
 
     LazyColumn(
         modifier = modifier
@@ -199,25 +248,30 @@ fun HomeScreen(
                     }
 
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        // Rounded-square paw-stamped sparkle action button (lush in both Light & Dark)
+                        val headerBtnShape = if (isObsidian) CircleShape else RoundedCornerShape(14.dp)
+                        val headerBtnBg = when {
+                            isObsidian -> ObsidianHeaderPillBg
+                            isDark -> MaterialTheme.colorScheme.surface
+                            else -> Color(0xFFFFF4EA)
+                        }
+                        val headerBtnBorder = if (isObsidian) {
+                            obsidianBevelledRimBrush(ObsidianIceBlue)
+                        } else {
+                            Brush.linearGradient(
+                                listOf(
+                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.72f),
+                                    MaterialTheme.colorScheme.tertiary.copy(alpha = 0.55f)
+                                )
+                            )
+                        }
+
+                        // Header sparkle action button
                         Box(
                             modifier = Modifier
-                                .size(44.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(
-                                    if (isDark) MaterialTheme.colorScheme.surface
-                                    else Color(0xFFFFF4EA)
-                                )
-                                .border(
-                                    1.25.dp,
-                                    Brush.linearGradient(
-                                        listOf(
-                                            MaterialTheme.colorScheme.primary.copy(alpha = 0.72f),
-                                            MaterialTheme.colorScheme.tertiary.copy(alpha = 0.55f)
-                                        )
-                                    ),
-                                    RoundedCornerShape(14.dp)
-                                )
+                                .size(48.dp)
+                                .clip(headerBtnShape)
+                                .background(headerBtnBg)
+                                .border(1.1.dp, headerBtnBorder, headerBtnShape)
                                 .clickable { onTriggerFunnyMessage() }
                                 .testTag("sparkle_funny_button"),
                             contentAlignment = Alignment.Center
@@ -228,28 +282,33 @@ fun HomeScreen(
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(20.dp)
                             )
-                            BlendedCatPawVectorIcon(
-                                size = 10.dp,
-                                tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.50f),
-                                modifier = Modifier
-                                    .align(Alignment.BottomEnd)
-                                    .padding(4.dp)
-                            )
+                            if (!isObsidian) {
+                                BlendedCatPawVectorIcon(
+                                    size = 10.dp,
+                                    tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.50f),
+                                    modifier = Modifier
+                                        .align(Alignment.BottomEnd)
+                                        .padding(4.dp)
+                                )
+                            }
                         }
 
-                        // Rounded-square paw-stamped privacy toggle button
+                        // Header privacy toggle button
                         Box(
                             modifier = Modifier
-                                .size(44.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(
-                                    if (isDark) MaterialTheme.colorScheme.surface
-                                    else Color(0xFFFFF7F0)
-                                )
+                                .size(48.dp)
+                                .clip(headerBtnShape)
+                                .background(if (isObsidian) ObsidianHeaderPillBg else if (isDark) MaterialTheme.colorScheme.surface else Color(0xFFFFF7F0))
                                 .border(
-                                    1.2.dp,
-                                    MaterialTheme.colorScheme.outline.copy(alpha = if (isDark) 0.7f else 0.85f),
-                                    RoundedCornerShape(14.dp)
+                                    1.1.dp,
+                                    if (isObsidian) obsidianBevelledRimBrush(ObsidianIceBlue)
+                                    else Brush.linearGradient(
+                                        listOf(
+                                            MaterialTheme.colorScheme.outline.copy(alpha = if (isDark) 0.7f else 0.85f),
+                                            MaterialTheme.colorScheme.outline.copy(alpha = if (isDark) 0.5f else 0.7f)
+                                        )
+                                    ),
+                                    headerBtnShape
                                 )
                                 .clickable { onTogglePrivacy() }
                                 .testTag("toggle_privacy_button"),
@@ -258,46 +317,85 @@ fun HomeScreen(
                             Icon(
                                 imageVector = if (settings.hideBalances) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
                                 contentDescription = if (settings.hideBalances) "نمایش مبالغ" else "مخفی کردن مبالغ",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                tint = if (isObsidian) ObsidianFrostedSilver else MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(20.dp)
                             )
-                            BlendedCatPawVectorIcon(
-                                size = 10.dp,
-                                tint = MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.4f else 0.48f),
-                                modifier = Modifier
-                                    .align(Alignment.BottomEnd)
-                                    .padding(4.dp)
-                            )
+                            if (!isObsidian) {
+                                BlendedCatPawVectorIcon(
+                                    size = 10.dp,
+                                    tint = MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.4f else 0.48f),
+                                    modifier = Modifier
+                                        .align(Alignment.BottomEnd)
+                                        .padding(4.dp)
+                                )
+                            }
                         }
                     }
                 }
 
-                // Slim subtitle + Persian Date Pill row (matches screenshot's date badge row)
+                // Personalized warm greeting row + Persian Date Pill
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = "پولاتو جمع کن، قبل از اینکه جمع‌ت کنن!",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
-                    )
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable {
+                                nameDraft = settings.userDisplayName
+                                showNameDialog = true
+                            }
+                            .padding(vertical = 2.dp, horizontal = 2.dp)
+                            .testTag("home_greeting_banner")
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = greetingHeadline,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onBackground,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Spacer(modifier = Modifier.width(5.dp))
+                            Icon(
+                                imageVector = Icons.Rounded.Edit,
+                                contentDescription = "تغییر نام نمایشی",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                modifier = Modifier.size(13.dp)
+                            )
+                        }
+                        Text(
+                            text = dailyWarmLine,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                     Spacer(modifier = Modifier.width(8.dp))
                     Surface(
                         shape = RoundedCornerShape(999.dp),
-                        color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.42f)),
+                        color = if (isObsidian) ObsidianHeaderPillBg else MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(
+                            1.dp,
+                            if (isObsidian) obsidianBevelledRimBrush(ObsidianIceBlue)
+                            else Brush.linearGradient(
+                                listOf(
+                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.42f),
+                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.42f)
+                                )
+                            )
+                        ),
                         modifier = Modifier
                             .clip(RoundedCornerShape(999.dp))
                             .clickable { onOpenJalaliCalendar() }
                             .testTag("open_calendar_date_pill")
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(
@@ -319,107 +417,185 @@ fun HomeScreen(
             }
         }
 
-        // 2. Warm Sunset Copper-to-Plum Cat-Ear Search & Quick-Entry Bar (matching reference mockup)
+        // 2. Search & Quick-Entry Bar (Obsidian Glass 28dp pill vs Cat-Ear Sunset Bar)
         item {
-            Box(modifier = Modifier.fillMaxWidth()) {
-                // Start (Visual Right in RTL, above orange search box): muted twilight-plum cat ears
-                CatEarsPairDecoration(
-                    earFillColor = CatSearchEarFill,
-                    innerEarColor = Color(0xFF3E2650),
-                    borderColor = CatSearchEarBorder,
-                    width = 48.dp,
-                    height = 14.dp,
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(start = 16.dp)
-                )
-                // End (Visual Left in RTL, above ثبت سریع): warm burnt-copper cat ears
-                CatEarsPairDecoration(
-                    earFillColor = CatSearchCopperEarFill,
-                    innerEarColor = Color(0xFF632B10),
-                    borderColor = CatSearchCopperEarBorder,
-                    width = 48.dp,
-                    height = 14.dp,
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(end = 16.dp)
-                )
-
+            if (isObsidian) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 11.dp)
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(
-                            Brush.horizontalGradient(
-                                colors = listOf(CatSearchGradientStart, CatSearchGradientMid, CatSearchGradientEnd)
-                            )
-                        )
-                        .border(
-                            width = 1.2.dp,
-                            brush = Brush.horizontalGradient(
-                                colors = listOf(CatSearchCopperEarBorder.copy(alpha = 0.78f), CatSearchEarBorder.copy(alpha = 0.75f))
-                            ),
-                            shape = RoundedCornerShape(20.dp)
-                        )
+                        .clip(RoundedCornerShape(28.dp))
+                        .obsidianGlassOverlay(cornerRadius = 28.dp, accentColor = ObsidianIceBlue, showInnerWave = false)
+                        .border(1.dp, obsidianBevelledRimBrush(ObsidianIceBlue), RoundedCornerShape(28.dp))
                         .clickable { onOpenTransactions() }
                 ) {
+                    // Glossy vertical sheen strip along the top of the search capsule
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(16.dp)
+                            .background(
+                                Brush.verticalGradient(
+                                    colors = listOf(Color(0x28FFFFFF), Color.Transparent)
+                                )
+                            )
+                    )
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 10.dp, vertical = 10.dp),
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        // Warm copper-orange rounded square search button
                         Box(
                             modifier = Modifier
                                 .size(40.dp)
-                                .clip(RoundedCornerShape(13.dp))
-                                .background(CatSearchOrangeBadge),
+                                .clip(CircleShape)
+                                .background(Color(0xAA101B29))
+                                .border(1.2.dp, ObsidianIceBlue, CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Search,
                                 contentDescription = "جستجو",
-                                tint = Color(0xFF1F0C04),
-                                modifier = Modifier.size(21.dp)
+                                tint = ObsidianFrostedSilver,
+                                modifier = Modifier.size(20.dp)
                             )
                         }
-                        Spacer(modifier = Modifier.width(12.dp))
+                        Spacer(modifier = Modifier.width(11.dp))
                         Text(
                             text = "جستجوی تراکنش، بودجه یا دسته‌بندی...",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = Color(0xFFF6EBE2),
+                            color = ObsidianSlate,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = Color(0x667C3715),
-                            border = BorderStroke(1.dp, Color(0xBBE28D57)),
+                            shape = RoundedCornerShape(20.dp),
+                            color = ObsidianHeaderPillBg,
+                            border = BorderStroke(1.dp, obsidianBevelledRimBrush(ObsidianIceBlue)),
                             modifier = Modifier
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(RoundedCornerShape(20.dp))
                                 .clickable { onQuickAddTransaction(TransactionType.EXPENSE) }
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.Tune,
                                     contentDescription = "ثبت سریع",
-                                    tint = Color(0xFFFFDFC7),
+                                    tint = ObsidianIceBlue,
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Spacer(modifier = Modifier.width(5.dp))
                                 Text(
                                     text = "ثبت سریع",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = Color(0xFFFFF4EC),
+                                    color = ObsidianFrostedSilver,
                                     fontWeight = FontWeight.SemiBold
                                 )
+                            }
+                        }
+                    }
+                }
+            } else {
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    CatEarsPairDecoration(
+                        earFillColor = CatSearchEarFill,
+                        innerEarColor = Color(0xFF3E2650),
+                        borderColor = CatSearchEarBorder,
+                        width = 48.dp,
+                        height = 14.dp,
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .padding(start = 16.dp)
+                    )
+                    CatEarsPairDecoration(
+                        earFillColor = CatSearchCopperEarFill,
+                        innerEarColor = Color(0xFF632B10),
+                        borderColor = CatSearchCopperEarBorder,
+                        width = 48.dp,
+                        height = 14.dp,
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(end = 16.dp)
+                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 11.dp)
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(
+                                Brush.horizontalGradient(
+                                    colors = listOf(CatSearchGradientStart, CatSearchGradientMid, CatSearchGradientEnd)
+                                )
+                            )
+                            .border(
+                                width = 1.2.dp,
+                                brush = Brush.horizontalGradient(
+                                    colors = listOf(CatSearchCopperEarBorder.copy(alpha = 0.78f), CatSearchEarBorder.copy(alpha = 0.75f))
+                                ),
+                                shape = RoundedCornerShape(20.dp)
+                            )
+                            .clickable { onOpenTransactions() }
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 10.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(RoundedCornerShape(13.dp))
+                                    .background(CatSearchOrangeBadge),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Search,
+                                    contentDescription = "جستجو",
+                                    tint = Color(0xFF1F0C04),
+                                    modifier = Modifier.size(21.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Text(
+                                text = "جستجوی تراکنش، بودجه یا دسته‌بندی...",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = Color(0xFFF6EBE2),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = Color(0x667C3715),
+                                border = BorderStroke(1.dp, Color(0xBBE28D57)),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable { onQuickAddTransaction(TransactionType.EXPENSE) }
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Tune,
+                                        contentDescription = "ثبت سریع",
+                                        tint = Color(0xFFFFDFC7),
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(5.dp))
+                                    Text(
+                                        text = "ثبت سریع",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = Color(0xFFFFF4EC),
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
                             }
                         }
                     }
@@ -427,7 +603,7 @@ fun HomeScreen(
             }
         }
 
-        // 3. Horizontal Dot-Accent Quick Action Pills (warm copper featured pill + cohesive amber dots)
+        // 3. Tidy Compact Quick Action Pills (5 core everyday actions)
         item {
             Row(
                 modifier = Modifier
@@ -437,57 +613,34 @@ fun HomeScreen(
             ) {
                 DotActionPill(
                     label = "ثبت درآمد",
-                    dotColor = Color(0xFFEF8150),
+                    dotColor = if (isObsidian) ObsidianIceBlue else Color(0xFFEF8150),
                     featured = true,
                     onClick = { onQuickAddTransaction(TransactionType.INCOME) },
                     modifier = Modifier.testTag("quick_add_income")
                 )
                 DotActionPill(
                     label = "ثبت هزینه",
-                    dotColor = Color(0xFFE58454),
+                    dotColor = if (isObsidian) Color(0xFFFB7185) else Color(0xFFE58454),
                     onClick = { onQuickAddTransaction(TransactionType.EXPENSE) },
                     modifier = Modifier.testTag("quick_add_expense")
                 )
                 DotActionPill(
-                    label = "انتقال وجه",
-                    dotColor = Color(0xFFE58454),
+                    label = "انتقال",
+                    dotColor = if (isObsidian) Color(0xFF60A5FA) else Color(0xFFE58454),
                     onClick = { onQuickAddTransaction(TransactionType.TRANSFER) },
                     modifier = Modifier.testTag("quick_add_transfer")
+                )
+                DotActionPill(
+                    label = "هدف مالی",
+                    dotColor = if (isObsidian) Color(0xFFF5C451) else Color(0xFFE58454),
+                    onClick = onQuickAddGoal,
+                    modifier = Modifier.testTag("quick_add_goal")
                 )
                 DotActionPill(
                     label = "تقسیم درآمد",
                     dotColor = MaterialTheme.colorScheme.secondary,
                     onClick = onOpenAnalytics,
                     modifier = Modifier.testTag("quick_open_splitter")
-                )
-                DotActionPill(
-                    label = "تقویم شمسی",
-                    dotColor = MaterialTheme.colorScheme.primary,
-                    onClick = onOpenJalaliCalendar,
-                    modifier = Modifier.testTag("quick_open_calendar")
-                )
-                DotActionPill(
-                    label = "پومودورو و درس",
-                    dotColor = MaterialTheme.colorScheme.tertiary,
-                    onClick = onOpenStudyHub,
-                    modifier = Modifier.testTag("quick_open_study_hub")
-                )
-                DotActionPill(
-                    label = "هدف مالی",
-                    dotColor = Color(0xFFE58454),
-                    onClick = onQuickAddGoal,
-                    modifier = Modifier.testTag("quick_add_goal")
-                )
-                DotActionPill(
-                    label = "یادداشت‌ها",
-                    dotColor = Color(0xFFE58454),
-                    onClick = onOpenTasks
-                )
-                DotActionPill(
-                    label = "ماشین حساب",
-                    dotColor = Color(0xFFE58454),
-                    onClick = onOpenCalculator,
-                    modifier = Modifier.testTag("quick_open_calculator")
                 )
             }
         }
@@ -551,28 +704,30 @@ fun HomeScreen(
                     horizontalArrangement = Arrangement.spacedBy(9.dp),
                     verticalAlignment = Alignment.Bottom
                 ) {
-                    // Featured Copper Cat-Ear Bento Card — Notes & Tasks with Beautiful Butterfly + Cat Paw!
+                    // Featured Bento Card — Notes & Tasks
                     Box(modifier = Modifier.weight(1f)) {
-                        CatEarsPairDecoration(
-                            earFillColor = if (isDark) FeaturedCopperCardDark else FeaturedCopperCardLight,
-                            innerEarColor = if (isDark) Color(0xFF3E190B) else Color(0xFFE7A078),
-                            borderColor = if (isDark) FeaturedCopperBorderDark else FeaturedCopperBorderLight,
-                            width = 40.dp,
-                            height = 12.dp,
-                            modifier = Modifier
-                                .align(Alignment.TopStart)
-                                .padding(start = 12.dp)
-                        )
-                        CatEarsPairDecoration(
-                            earFillColor = if (isDark) FeaturedCopperCardDark else FeaturedCopperCardLight,
-                            innerEarColor = if (isDark) Color(0xFF3E190B) else Color(0xFFE7A078),
-                            borderColor = if (isDark) FeaturedCopperBorderDark else FeaturedCopperBorderLight,
-                            width = 40.dp,
-                            height = 12.dp,
-                            modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .padding(end = 12.dp)
-                        )
+                        if (!isObsidian) {
+                            CatEarsPairDecoration(
+                                earFillColor = if (isDark) FeaturedCopperCardDark else FeaturedCopperCardLight,
+                                innerEarColor = if (isDark) Color(0xFF3E190B) else Color(0xFFE7A078),
+                                borderColor = if (isDark) FeaturedCopperBorderDark else FeaturedCopperBorderLight,
+                                width = 40.dp,
+                                height = 12.dp,
+                                modifier = Modifier
+                                    .align(Alignment.TopStart)
+                                    .padding(start = 12.dp)
+                            )
+                            CatEarsPairDecoration(
+                                earFillColor = if (isDark) FeaturedCopperCardDark else FeaturedCopperCardLight,
+                                innerEarColor = if (isDark) Color(0xFF3E190B) else Color(0xFFE7A078),
+                                borderColor = if (isDark) FeaturedCopperBorderDark else FeaturedCopperBorderLight,
+                                width = 40.dp,
+                                height = 12.dp,
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(end = 12.dp)
+                            )
+                        }
                         BentoCustomCard(
                             title = "یادداشت‌ها و کارها",
                             subtitle = if (activeTasksCount > 0) {
@@ -580,34 +735,36 @@ fun HomeScreen(
                             } else {
                                 "موضوع دلخواه و چک‌لیست"
                             },
-                            containerColor = if (isDark) FeaturedCopperCardDark else FeaturedCopperCardLight,
-                            borderColor = if (isDark) FeaturedCopperBorderDark else FeaturedCopperBorderLight,
-                            badgeBgColor = if (isDark) Color(0xFF77371D) else Color(0xFF6B3117),
+                            containerColor = if (isObsidian) Color.Transparent else if (isDark) FeaturedCopperCardDark else FeaturedCopperCardLight,
+                            borderColor = if (isObsidian) ObsidianIceBlue else if (isDark) FeaturedCopperBorderDark else FeaturedCopperBorderLight,
+                            badgeBgColor = if (isObsidian) ObsidianBentoIconBg else if (isDark) Color(0xFF77371D) else Color(0xFF6B3117),
                             onClick = onOpenTasks,
                             iconContent = {
                                 BeautifulButterflyIcon(size = 28.dp)
                             },
                             cornerDecoration = {
-                                BlendedCatPawVectorIcon(
-                                    size = 22.dp,
-                                    tint = if (isDark) Color(0x66FFDCC2) else Color(0x55B54D22),
-                                    rotationDeg = -18f,
-                                    modifier = Modifier
-                                        .align(Alignment.TopEnd)
-                                        .padding(10.dp)
-                                )
-                                SoftButterflyWatermark(
-                                    size = 20.dp,
-                                    tint = if (isDark) Color(0x45FFE2C8) else Color(0x40B54D22),
-                                    rotationDeg = 18f,
-                                    modifier = Modifier
-                                        .align(Alignment.BottomEnd)
-                                        .padding(10.dp)
-                                )
+                                if (!isObsidian) {
+                                    BlendedCatPawVectorIcon(
+                                        size = 22.dp,
+                                        tint = if (isDark) Color(0x66FFDCC2) else Color(0x55B54D22),
+                                        rotationDeg = -18f,
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .padding(10.dp)
+                                    )
+                                    SoftButterflyWatermark(
+                                        size = 20.dp,
+                                        tint = if (isDark) Color(0x45FFE2C8) else Color(0x40B54D22),
+                                        rotationDeg = 18f,
+                                        modifier = Modifier
+                                            .align(Alignment.BottomEnd)
+                                            .padding(10.dp)
+                                    )
+                                }
                             },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(top = 10.dp)
+                                .padding(top = if (isObsidian) 0.dp else 10.dp)
                                 .testTag("open_tasks_card")
                         )
                     }
@@ -878,6 +1035,90 @@ fun HomeScreen(
                         }
                     }
                 }
+
+                // Daily Journal & Optional Voice Notes Shortcut Card
+                PildarCard(
+                    onClick = onOpenJournal,
+                    borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("open_journal_card")
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 11.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(
+                                        if (isObsidian) ObsidianBentoIconBg
+                                        else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f)
+                                    )
+                                    .border(
+                                        1.dp,
+                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.48f),
+                                        RoundedCornerShape(12.dp)
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.AutoStories,
+                                    contentDescription = "خاطرات روزانه",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Column {
+                                Text(
+                                    text = "خاطرات روزانه و یادداشت صوتی",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = if (journalCount > 0) {
+                                        "${PersianFormatters.formatDigits(journalCount.toString(), settings.usePersianDigits)} خاطره ثبت‌شده • با ضبط صدا"
+                                    } else {
+                                        "ثبت حس‌وحال روزانه با متن و صدای اختیاری"
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(24.dp)
+                                .clip(CircleShape)
+                                .background(if (isObsidian) ObsidianBentoArrowBg else MaterialTheme.colorScheme.primaryContainer)
+                                .border(
+                                    1.dp,
+                                    if (isObsidian) ObsidianBentoArrowBorder else MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
+                                    CircleShape
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                                contentDescription = null,
+                                tint = if (isObsidian) ObsidianFrostedSilver else MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(13.dp)
+                            )
+                        }
+                    }
+                }
             }
         }
 
@@ -1115,6 +1356,34 @@ fun HomeScreen(
             }
         )
     }
+
+    if (showNameDialog) {
+        AlertDialog(
+            onDismissRequest = { showNameDialog = false },
+            title = { Text("نام نمایشی شما") },
+            text = {
+                OutlinedTextField(
+                    value = nameDraft,
+                    onValueChange = { nameDraft = it },
+                    label = { Text("نام دلخواه برای سلام در صفحه خانه") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                Button(onClick = {
+                    onSetUserDisplayName(nameDraft.trim())
+                    showNameDialog = false
+                }) {
+                    Text("ذخیره")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showNameDialog = false }) { Text("انصراف") }
+            }
+        )
+    }
 }
 
 @Composable
@@ -1125,28 +1394,38 @@ private fun DotActionPill(
     featured: Boolean = false,
     modifier: Modifier = Modifier
 ) {
-    val isDark = LocalPildarColors.current.isDark
-    val bgColor = if (featured) {
-        if (isDark) Color(0xFF632B15) else MaterialTheme.colorScheme.primaryContainer
-    } else {
-        MaterialTheme.colorScheme.surface
+    val pildarColors = LocalPildarColors.current
+    val isDark = pildarColors.isDark
+    val isObsidian = pildarColors.isObsidianGlass
+    val chipShape = RoundedCornerShape(if (isObsidian) 20.dp else 999.dp)
+    val bgColor = when {
+        isObsidian -> ObsidianFilterChipBg
+        featured -> if (isDark) Color(0xFF632B15) else MaterialTheme.colorScheme.primaryContainer
+        else -> MaterialTheme.colorScheme.surface
     }
-    val borderColor = if (featured) {
-        if (isDark) Color(0xFFD67844) else MaterialTheme.colorScheme.primary
-    } else {
-        MaterialTheme.colorScheme.outlineVariant
+    val borderBrush = when {
+        isObsidian -> obsidianBevelledRimBrush(if (featured) ObsidianIceBlue else dotColor)
+        featured -> Brush.linearGradient(
+            listOf(
+                if (isDark) Color(0xFFD67844) else MaterialTheme.colorScheme.primary,
+                if (isDark) Color(0xFFD67844) else MaterialTheme.colorScheme.primary
+            )
+        )
+        else -> Brush.linearGradient(
+            listOf(MaterialTheme.colorScheme.outlineVariant, MaterialTheme.colorScheme.outlineVariant)
+        )
     }
 
     Surface(
-        shape = RoundedCornerShape(999.dp),
+        shape = chipShape,
         color = bgColor,
-        border = BorderStroke(if (featured) 1.3.dp else 1.dp, borderColor),
+        border = BorderStroke(if (featured && !isObsidian) 1.3.dp else 1.dp, borderBrush),
         modifier = modifier
-            .clip(RoundedCornerShape(999.dp))
+            .clip(chipShape)
             .clickable(onClick = onClick)
     ) {
         Box {
-            if (featured) {
+            if (featured && !isObsidian) {
                 BlendedCatPawVectorIcon(
                     size = 9.dp,
                     tint = Color(0x55FFD6B8),
@@ -1157,7 +1436,7 @@ private fun DotActionPill(
                 )
             }
             Row(
-                modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp),
+                modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
@@ -1171,7 +1450,11 @@ private fun DotActionPill(
                     text = label,
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = if (featured) FontWeight.Bold else FontWeight.Medium,
-                    color = if (featured) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
+                    color = when {
+                        isObsidian -> ObsidianInk
+                        featured -> MaterialTheme.colorScheme.onPrimaryContainer
+                        else -> MaterialTheme.colorScheme.onSurface
+                    }
                 )
             }
         }
@@ -1363,29 +1646,31 @@ private fun HediHeroBalanceCard(
                     fontWeight = FontWeight.SemiBold
                 )
 
+                val isObsidian = LocalPildarColors.current.isObsidianGlass
                 Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = Color(0xFFE68B50),
-                    shadowElevation = 4.dp,
+                    shape = RoundedCornerShape(if (isObsidian) 20.dp else 999.dp),
+                    color = if (isObsidian) ObsidianFrostedSilver else Color(0xFFE68B50),
+                    border = if (isObsidian) BorderStroke(1.dp, ObsidianHeroCtaBorder) else null,
+                    shadowElevation = if (isObsidian) 0.dp else 4.dp,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(999.dp))
+                        .clip(RoundedCornerShape(if (isObsidian) 20.dp else 999.dp))
                         .clickable(onClick = onAddTransaction)
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp),
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
                             text = "ثبت تراکنش",
                             style = MaterialTheme.typography.labelLarge,
-                            color = Color(0xFF1F0E05),
+                            color = if (isObsidian) ObsidianHeroCtaText else Color(0xFF1F0E05),
                             fontWeight = FontWeight.Bold
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
                             contentDescription = null,
-                            tint = Color(0xFF1F0E05),
+                            tint = if (isObsidian) ObsidianHeroCtaText else Color(0xFF1F0E05),
                             modifier = Modifier.size(16.dp)
                         )
                     }
@@ -1407,14 +1692,37 @@ private fun BentoCustomCard(
     cornerDecoration: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val isObsidian = LocalPildarColors.current.isObsidianGlass
+    val resolvedBadgeBg = if (isObsidian) ObsidianBentoIconBg else badgeBgColor
+    val resolvedBadgeRim = if (isObsidian) ObsidianIceBlue.copy(alpha = 0.55f) else borderColor.copy(alpha = 0.45f)
+
     PildarCard(
         onClick = onClick,
         containerColor = containerColor,
         borderColor = borderColor,
-        modifier = modifier.height(108.dp)
+        modifier = modifier.height(112.dp)
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             cornerDecoration()
+            if (isObsidian) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(10.dp)
+                        .size(24.dp)
+                        .clip(CircleShape)
+                        .background(ObsidianBentoArrowBg)
+                        .border(1.dp, ObsidianBentoArrowBorder, CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                        contentDescription = null,
+                        tint = ObsidianFrostedSilver,
+                        modifier = Modifier.size(13.dp)
+                    )
+                }
+            }
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -1425,13 +1733,13 @@ private fun BentoCustomCard(
                     modifier = Modifier
                         .size(36.dp)
                         .clip(RoundedCornerShape(12.dp))
-                        .background(badgeBgColor)
-                        .border(1.dp, borderColor.copy(alpha = 0.45f), RoundedCornerShape(12.dp)),
+                        .background(resolvedBadgeBg)
+                        .border(1.dp, resolvedBadgeRim, RoundedCornerShape(12.dp)),
                     contentAlignment = Alignment.Center
                 ) {
                     iconContent()
                 }
-                Column {
+                Column(modifier = Modifier.padding(end = if (isObsidian) 26.dp else 0.dp)) {
                     Text(
                         text = title,
                         style = MaterialTheme.typography.titleSmall,

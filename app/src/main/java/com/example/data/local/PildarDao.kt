@@ -209,3 +209,28 @@ interface StudyClassDao {
     suspend fun clearAll()
 }
 
+@Dao
+interface JournalDao {
+    @Query("SELECT * FROM journal_entries ORDER BY createdAtMillis DESC, id DESC")
+    fun observeAll(): Flow<List<JournalEntryEntity>>
+
+    @Query("SELECT * FROM journal_entries ORDER BY createdAtMillis DESC, id DESC")
+    suspend fun getAllOnce(): List<JournalEntryEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(entity: JournalEntryEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(entities: List<JournalEntryEntity>)
+
+    @Update
+    suspend fun update(entity: JournalEntryEntity)
+
+    @Delete
+    suspend fun delete(entity: JournalEntryEntity)
+
+    @Query("DELETE FROM journal_entries")
+    suspend fun clearAll()
+}
+
+

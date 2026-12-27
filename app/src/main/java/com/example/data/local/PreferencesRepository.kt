@@ -41,7 +41,8 @@ data class UserSettings(
     val pomodoroCompletedSessionsToday: Int = 0,
     val pomodoroSessionDateKey: String = "",
     val updateGithubRepo: String = "",
-    val lastNotifiedUpdateTag: String = ""
+    val lastNotifiedUpdateTag: String = "",
+    val userDisplayName: String = ""
 )
 
 class PreferencesRepository(private val context: Context) {
@@ -72,6 +73,7 @@ class PreferencesRepository(private val context: Context) {
         val POMODORO_SESSION_DATE_KEY = stringPreferencesKey("pomodoro_session_date_key")
         val UPDATE_GITHUB_REPO = stringPreferencesKey("update_github_repo")
         val LAST_NOTIFIED_UPDATE_TAG = stringPreferencesKey("last_notified_update_tag")
+        val USER_DISPLAY_NAME = stringPreferencesKey("user_display_name")
     }
 
     val settingsFlow: Flow<UserSettings> = context.pildarDataStore.data.map { prefs ->
@@ -103,7 +105,8 @@ class PreferencesRepository(private val context: Context) {
             pomodoroCompletedSessionsToday = (prefs[Keys.POMODORO_COMPLETED_COUNT] ?: 0).coerceAtLeast(0),
             pomodoroSessionDateKey = prefs[Keys.POMODORO_SESSION_DATE_KEY] ?: "",
             updateGithubRepo = prefs[Keys.UPDATE_GITHUB_REPO] ?: "",
-            lastNotifiedUpdateTag = prefs[Keys.LAST_NOTIFIED_UPDATE_TAG] ?: ""
+            lastNotifiedUpdateTag = prefs[Keys.LAST_NOTIFIED_UPDATE_TAG] ?: "",
+            userDisplayName = prefs[Keys.USER_DISPLAY_NAME] ?: ""
         )
     }
 
@@ -201,6 +204,10 @@ class PreferencesRepository(private val context: Context) {
 
     suspend fun setLastNotifiedUpdateTag(tag: String) {
         context.pildarDataStore.edit { it[Keys.LAST_NOTIFIED_UPDATE_TAG] = tag.trim() }
+    }
+
+    suspend fun setUserDisplayName(name: String) {
+        context.pildarDataStore.edit { it[Keys.USER_DISPLAY_NAME] = name.trim() }
     }
 
     suspend fun resetDefaults() {

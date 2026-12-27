@@ -70,20 +70,26 @@ fun PildarCard(
     borderColor: Color = MaterialTheme.colorScheme.outlineVariant,
     content: @Composable () -> Unit
 ) {
-    val isDark = LocalPildarColors.current.isDark
+    val pildarColors = LocalPildarColors.current
+    val isDark = pildarColors.isDark
+    val isObsidian = pildarColors.isObsidianGlass
     val primary = MaterialTheme.colorScheme.primary
     val secondary = MaterialTheme.colorScheme.secondary
     val tertiary = MaterialTheme.colorScheme.tertiary
 
-    val borderBrush = remember(isDark, primary, tertiary, borderColor) {
-        val rimHighlight = primary.copy(alpha = if (isDark) 0.42f else 0.44f)
-        Brush.linearGradient(
-            colors = listOf(
-                rimHighlight,
-                borderColor.copy(alpha = if (isDark) 0.78f else 0.88f),
-                tertiary.copy(alpha = if (isDark) 0.34f else 0.38f)
+    val borderBrush = remember(isDark, isObsidian, primary, tertiary, borderColor) {
+        if (isObsidian) {
+            obsidianBevelledRimBrush(accentColor = primary)
+        } else {
+            val rimHighlight = primary.copy(alpha = if (isDark) 0.42f else 0.44f)
+            Brush.linearGradient(
+                colors = listOf(
+                    rimHighlight,
+                    borderColor.copy(alpha = if (isDark) 0.78f else 0.88f),
+                    tertiary.copy(alpha = if (isDark) 0.34f else 0.38f)
+                )
             )
-        )
+        }
     }
     val sheenBrush = remember(isDark, primary, secondary, tertiary) {
         val sheenTop = if (isDark) primary.copy(alpha = 0.08f) else Color(0xA6FFFFFF)
@@ -92,17 +98,32 @@ fun PildarCard(
         Brush.verticalGradient(colors = listOf(sheenTop, sheenMid, sheenBottom))
     }
 
+    val shape = RoundedCornerShape(if (isObsidian) 22.dp else 24.dp)
     Card(
-        modifier = if (onClick != null) modifier.clip(RoundedCornerShape(24.dp)).clickable(onClick = onClick) else modifier,
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = containerColor),
-        border = BorderStroke(if (isDark) 1.1.dp else 1.2.dp, borderBrush),
-        elevation = CardDefaults.cardElevation(defaultElevation = if (isDark) 3.dp else 2.dp)
+        modifier = if (onClick != null) modifier.clip(shape).clickable(onClick = onClick) else modifier,
+        shape = shape,
+        colors = CardDefaults.cardColors(
+            containerColor = if (isObsidian) Color.Transparent else containerColor
+        ),
+        border = BorderStroke(if (isObsidian) 1.dp else if (isDark) 1.1.dp else 1.2.dp, borderBrush),
+        elevation = CardDefaults.cardElevation(
+            defaultElevation = if (isObsidian) 0.dp else if (isDark) 3.dp else 2.dp
+        )
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(sheenBrush)
+                .then(
+                    if (isObsidian) {
+                        Modifier.obsidianGlassOverlay(
+                            cornerRadius = 22.dp,
+                            accentColor = primary,
+                            showInnerWave = true
+                        )
+                    } else {
+                        Modifier.background(sheenBrush)
+                    }
+                )
         ) {
             content()
         }

@@ -147,6 +147,7 @@ enum class AppAccentPalette(
     val secondaryHex: Long,
     val tertiaryHex: Long
 ) {
+    OBSIDIAN_GLASS("شیشه‌ای", 0xFF38BDF8, 0xFF2DD4BF, 0xFFDCE6F2),
     COPPER("مسی کلاسیک", 0xFFE58454, 0xFF2DD4BF, 0xFFEDB44C),
     PASTEL("پاستیلی رویایی", 0xFFF2A2B4, 0xFF8CD9C3, 0xFFC5A8E8),
     ROYAL_PLUM("یاقوتی بنفش", 0xFFBA7BF2, 0xFFF472B6, 0xFFF5B85C),

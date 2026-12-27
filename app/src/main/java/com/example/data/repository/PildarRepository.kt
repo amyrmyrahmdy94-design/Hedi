@@ -5,6 +5,7 @@ import com.example.data.backup.PildarBackupPayload
 import com.example.data.backup.TaskBackupItem
 import com.example.data.local.BudgetEntity
 import com.example.data.local.FinancialGoalEntity
+import com.example.data.local.JournalEntryEntity
 import com.example.data.local.PildarDatabase
 import com.example.data.local.PreferencesRepository
 import com.example.data.local.RecurringTransactionEntity
@@ -38,6 +39,7 @@ class PildarRepository(
     private val productDao = database.trackedProductDao()
     private val taskDao = database.taskDao()
     private val studyClassDao = database.studyClassDao()
+    private val journalDao = database.journalDao()
 
     val transactionsFlow: Flow<List<TransactionEntity>> = txDao.observeAll()
     val budgetsFlow: Flow<List<BudgetEntity>> = budgetDao.observeAll()
@@ -45,6 +47,7 @@ class PildarRepository(
     val recurringFlow: Flow<List<RecurringTransactionEntity>> = recurringDao.observeAll()
     val productsFlow: Flow<List<TrackedProductEntity>> = productDao.observeAll()
     val studyClassesFlow: Flow<List<StudyClassEntity>> = studyClassDao.observeAll()
+    val journalEntriesFlow: Flow<List<JournalEntryEntity>> = journalDao.observeAll()
     val tasksFlow: Flow<List<TaskWithSubtasks>> = combine(
         taskDao.observeAllTasks(),
         taskDao.observeAllSubtasks()
@@ -146,11 +149,17 @@ class PildarRepository(
         preferences.recordCompletedPomodoroSession(todayKey)
     suspend fun setUpdateGithubRepo(repoSlug: String) = preferences.setUpdateGithubRepo(repoSlug)
     suspend fun setLastNotifiedUpdateTag(tag: String) = preferences.setLastNotifiedUpdateTag(tag)
+    suspend fun setUserDisplayName(name: String) = preferences.setUserDisplayName(name)
 
     // Weekly Study Classes
     suspend fun addStudyClass(item: StudyClassEntity): Long = studyClassDao.insert(item)
     suspend fun updateStudyClass(item: StudyClassEntity) = studyClassDao.update(item)
     suspend fun deleteStudyClass(item: StudyClassEntity) = studyClassDao.delete(item)
+
+    // Daily Journal & Voice Notes
+    suspend fun addJournalEntry(entry: JournalEntryEntity): Long = journalDao.insert(entry)
+    suspend fun updateJournalEntry(entry: JournalEntryEntity) = journalDao.update(entry)
+    suspend fun deleteJournalEntry(entry: JournalEntryEntity) = journalDao.delete(entry)
 
     // Tasks & Checklists
     suspend fun saveTaskWithSubtasks(
@@ -246,7 +255,8 @@ class PildarRepository(
             recurring = recurringDao.getAllOnce(),
             products = productDao.getAllOnce(),
             tasks = taskBackup,
-            studyClasses = studyClassDao.getAllOnce()
+            studyClasses = studyClassDao.getAllOnce(),
+            journalEntries = journalDao.getAllOnce()
         )
         return BackupManager.serializeToJson(payload)
     }
@@ -262,6 +272,7 @@ class PildarRepository(
             taskDao.clearAllSubtasks()
             taskDao.clearAllTasks()
             studyClassDao.clearAll()
+            journalDao.clearAll()
 
             txDao.insertAll(payload.transactions)
             budgetDao.insertAll(payload.budgets)
@@ -281,6 +292,9 @@ class PildarRepository(
             if (payload.studyClasses.isNotEmpty()) {
                 studyClassDao.insertAll(payload.studyClasses.map { it.copy(id = 0L) })
             }
+            if (payload.journalEntries.isNotEmpty()) {
+                journalDao.insertAll(payload.journalEntries.map { it.copy(id = 0L, voiceFilePath = null) })
+            }
             payload.transactions.size
         }
     }
@@ -297,6 +311,7 @@ class PildarRepository(
         taskDao.clearAllSubtasks()
         taskDao.clearAllTasks()
         studyClassDao.clearAll()
+        journalDao.clearAll()
         productDao.clearAll()
         productDao.insertAll(priceDataService.defaultEstimatedCatalog())
     }

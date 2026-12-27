@@ -115,3 +115,16 @@ data class StudyClassEntity(
     val createdAtMillis: Long = System.currentTimeMillis()
 )
 
+@Entity(tableName = "journal_entries")
+data class JournalEntryEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0L,
+    val title: String,
+    val content: String = "",
+    val moodKey: String = "happy",
+    val createdAtMillis: Long = System.currentTimeMillis(),
+    val voiceFilePath: String? = null,
+    val voiceDurationSeconds: Int = 0,
+    val colorTag: String = "blush"
+)
+
+

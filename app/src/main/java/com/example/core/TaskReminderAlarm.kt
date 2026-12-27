@@ -185,7 +185,8 @@ class TaskReminderReceiver : BroadcastReceiver() {
         )
 
         val notification = NotificationCompat.Builder(context, TaskReminderScheduler.CHANNEL_ALARM_ID)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_stat_hedi_bank)
+            .setColor(NotificationHelper.NOTIFICATION_ACCENT_COLOR)
             .setContentTitle("زنگ یادآور: $title")
             .setContentText("زمان یادداشت تنظیم‌شده شما فرا رسید! برای مشاهده لمس کنید.")
             .setStyle(

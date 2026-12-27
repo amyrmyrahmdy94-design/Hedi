@@ -32,7 +32,8 @@ data class PildarExtendedColors(
     val cardElevated: Color,
     val softAccentSurface: Color,
     val isDark: Boolean,
-    val accentPalette: AppAccentPalette = AppAccentPalette.COPPER
+    val accentPalette: AppAccentPalette = AppAccentPalette.COPPER,
+    val isObsidianGlass: Boolean = false
 )
 
 val LocalPildarColors = staticCompositionLocalOf {
@@ -43,7 +44,8 @@ val LocalPildarColors = staticCompositionLocalOf {
         cardElevated = CreamSurface,
         softAccentSurface = CreamSurfaceVariant,
         isDark = false,
-        accentPalette = AppAccentPalette.COPPER
+        accentPalette = AppAccentPalette.COPPER,
+        isObsidianGlass = false
     )
 }
 
@@ -112,6 +114,36 @@ private val DarkColorScheme = darkColorScheme(
 private fun buildPaletteColorScheme(isDark: Boolean, palette: AppAccentPalette): ColorScheme {
     val base = if (isDark) DarkColorScheme else LightColorScheme
     return when (palette) {
+        AppAccentPalette.OBSIDIAN_GLASS -> darkColorScheme(
+            primary = ObsidianIceBlue,
+            onPrimary = ObsidianHeroCtaText,
+            primaryContainer = ObsidianIceBlueSoft,
+            onPrimaryContainer = ObsidianFrostedSilver,
+            secondary = ObsidianTeal,
+            onSecondary = ObsidianHeroCtaText,
+            secondaryContainer = Color(0xFF0E2B2A),
+            onSecondaryContainer = Color(0xFFCCFBF1),
+            tertiary = ObsidianGold,
+            onTertiary = ObsidianHeroCtaText,
+            tertiaryContainer = Color(0xFF2B2412),
+            onTertiaryContainer = Color(0xFFFEF3C7),
+            background = ObsidianVoid,
+            onBackground = ObsidianInk,
+            surface = ObsidianSurface,
+            onSurface = ObsidianInk,
+            surfaceVariant = ObsidianElevated,
+            onSurfaceVariant = ObsidianSlate,
+            surfaceContainerLowest = ObsidianVoid,
+            surfaceContainerLow = ObsidianSurface,
+            surfaceContainer = ObsidianCard,
+            surfaceContainerHigh = ObsidianHighlight,
+            outline = ObsidianBorder,
+            outlineVariant = Color(0xFF1F2A36),
+            error = Color(0xFFFB7185),
+            onError = Color(0xFF2B0A10),
+            errorContainer = Color(0xFF35131B),
+            onErrorContainer = Color(0xFFFFE4E6)
+        )
         AppAccentPalette.COPPER -> base
         AppAccentPalette.PASTEL -> if (isDark) {
             base.copy(
@@ -300,7 +332,8 @@ fun PildarTheme(
     isSettingsLoaded: Boolean = true,
     content: @Composable () -> Unit
 ) {
-    val isDark = when (themeMode) {
+    val isObsidian = accentPalette == AppAccentPalette.OBSIDIAN_GLASS
+    val isDark = isObsidian || when (themeMode) {
         AppThemeMode.LIGHT -> false
         AppThemeMode.DARK -> true
         AppThemeMode.SYSTEM -> isSystemInDarkTheme()
@@ -335,7 +368,18 @@ fun PildarTheme(
         surfaceVariant = surfaceVariant
     )
 
-    val extendedColors = if (isDark) {
+    val extendedColors = if (isObsidian) {
+        PildarExtendedColors(
+            income = ObsidianTeal,
+            expense = Color(0xFFFB7185),
+            warning = ObsidianGold,
+            cardElevated = ObsidianElevated,
+            softAccentSurface = ObsidianHighlight,
+            isDark = true,
+            accentPalette = accentPalette,
+            isObsidianGlass = true
+        )
+    } else if (isDark) {
         PildarExtendedColors(
             income = IncomeDark,
             expense = ExpenseDark,
@@ -343,7 +387,8 @@ fun PildarTheme(
             cardElevated = surface,
             softAccentSurface = surfaceVariant,
             isDark = true,
-            accentPalette = accentPalette
+            accentPalette = accentPalette,
+            isObsidianGlass = false
         )
     } else {
         PildarExtendedColors(
@@ -353,7 +398,8 @@ fun PildarTheme(
             cardElevated = surface,
             softAccentSurface = surfaceVariant,
             isDark = false,
-            accentPalette = accentPalette
+            accentPalette = accentPalette,
+            isObsidianGlass = false
         )
     }
 

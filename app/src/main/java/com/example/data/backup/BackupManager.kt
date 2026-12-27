@@ -4,6 +4,7 @@ import com.example.core.PersianCalendar
 import com.example.core.PersianFormatters
 import com.example.data.local.BudgetEntity
 import com.example.data.local.FinancialGoalEntity
+import com.example.data.local.JournalEntryEntity
 import com.example.data.local.RecurringTransactionEntity
 import com.example.data.local.StudyClassEntity
 import com.example.data.local.SubtaskEntity
@@ -23,7 +24,7 @@ data class TaskBackupItem(
 )
 
 data class PildarBackupPayload(
-    val version: Int = 3,
+    val version: Int = 4,
     val exportedAtMillis: Long = System.currentTimeMillis(),
     val transactions: List<TransactionEntity>,
     val budgets: List<BudgetEntity>,
@@ -31,7 +32,8 @@ data class PildarBackupPayload(
     val recurring: List<RecurringTransactionEntity>,
     val products: List<TrackedProductEntity>,
     val tasks: List<TaskBackupItem> = emptyList(),
-    val studyClasses: List<StudyClassEntity> = emptyList()
+    val studyClasses: List<StudyClassEntity> = emptyList(),
+    val journalEntries: List<JournalEntryEntity> = emptyList()
 )
 
 object BackupManager {
@@ -151,6 +153,19 @@ object BackupManager {
                     put("instructor", sc.instructor)
                     put("colorTag", sc.colorTag)
                     put("createdAtMillis", sc.createdAtMillis)
+                })
+            }
+        })
+
+        root.put("journalEntries", JSONArray().apply {
+            payload.journalEntries.forEach { je ->
+                put(JSONObject().apply {
+                    put("title", je.title)
+                    put("content", je.content)
+                    put("moodKey", je.moodKey)
+                    put("createdAtMillis", je.createdAtMillis)
+                    put("voiceDurationSeconds", je.voiceDurationSeconds)
+                    put("colorTag", je.colorTag)
                 })
             }
         })
@@ -301,6 +316,23 @@ object BackupManager {
                 )
             }
 
+            val journalList = mutableListOf<JournalEntryEntity>()
+            val jArr = root.optJSONArray("journalEntries") ?: JSONArray()
+            for (i in 0 until jArr.length()) {
+                val o = jArr.getJSONObject(i)
+                journalList.add(
+                    JournalEntryEntity(
+                        title = o.optString("title", "خاطره"),
+                        content = o.optString("content", ""),
+                        moodKey = o.optString("moodKey", "happy"),
+                        createdAtMillis = o.optLong("createdAtMillis", System.currentTimeMillis()),
+                        voiceFilePath = null,
+                        voiceDurationSeconds = o.optInt("voiceDurationSeconds", 0).coerceAtLeast(0),
+                        colorTag = o.optString("colorTag", "blush")
+                    )
+                )
+            }
+
             PildarBackupPayload(
                 version = root.optInt("version", 1),
                 exportedAtMillis = root.optLong("exportedAtMillis", System.currentTimeMillis()),
@@ -310,7 +342,8 @@ object BackupManager {
                 recurring = recList,
                 products = prodList,
                 tasks = taskList,
-                studyClasses = studyClassList
+                studyClasses = studyClassList,
+                journalEntries = journalList
             )
         }
     }

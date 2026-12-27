@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BarChart
@@ -76,16 +77,33 @@ import com.example.ui.components.BeautifulButterflyIcon
 import com.example.ui.components.BlendedCatPawVectorIcon
 import com.example.ui.components.CatPawWithPencilIcon
 import com.example.ui.components.CelebrationConfettiOverlay
+import com.example.ui.components.FlowingSilkBackground
 import com.example.ui.components.InitialBalanceOnboardingDialog
+import com.example.ui.components.obsidianBevelledRimBrush
 import com.example.ui.theme.FeaturedCopperBorderDark
 import com.example.ui.theme.FeaturedCopperBorderLight
 import com.example.ui.theme.LocalPildarColors
+import com.example.ui.theme.ObsidianActivePillBottom
+import com.example.ui.theme.ObsidianActivePillMid
+import com.example.ui.theme.ObsidianActivePillTop
+import com.example.ui.theme.ObsidianActiveRimBottom
+import com.example.ui.theme.ObsidianActiveRimMid
+import com.example.ui.theme.ObsidianActiveRimTop
+import com.example.ui.theme.ObsidianDockBg
+import com.example.ui.theme.ObsidianDockDivider
+import com.example.ui.theme.ObsidianDockSheenBottom
+import com.example.ui.theme.ObsidianDockSheenMid
+import com.example.ui.theme.ObsidianDockSheenTop
+import com.example.ui.theme.ObsidianFrostedSilver
+import com.example.ui.theme.ObsidianIceBlue
+import com.example.ui.theme.ObsidianSlate
 import com.example.ui.screens.AddEditTransactionSheet
 import com.example.ui.screens.AnalyticsScreen
 import com.example.ui.screens.CalculatorScreen
 import com.example.ui.screens.GoalsScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.JalaliCalendarScreen
+import com.example.ui.screens.JournalScreen
 import com.example.ui.screens.PriceExplorerScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.StudyHubScreen
@@ -113,6 +131,7 @@ private const val ROUTE_PRICE_EXPLORER = "price_explorer"
 private const val ROUTE_TASKS = "tasks"
 private const val ROUTE_STUDY_HUB = "study_hub"
 private const val ROUTE_JALALI_CALENDAR = "jalali_calendar"
+private const val ROUTE_JOURNAL = "journal"
 
 @Composable
 fun PildarApp(
@@ -157,8 +176,11 @@ fun PildarApp(
         val showPrimaryNav = currentRoute != ROUTE_PRICE_EXPLORER &&
             currentRoute != ROUTE_TASKS &&
             currentRoute != ROUTE_STUDY_HUB &&
-            currentRoute != ROUTE_JALALI_CALENDAR
-        val isDark = LocalPildarColors.current.isDark
+            currentRoute != ROUTE_JALALI_CALENDAR &&
+            currentRoute != ROUTE_JOURNAL
+        val pildarColors = LocalPildarColors.current
+        val isDark = pildarColors.isDark
+        val isObsidian = pildarColors.isObsidianGlass
         val baseBg = MaterialTheme.colorScheme.background
         val glowPrimary = MaterialTheme.colorScheme.primary
         val glowSecondary = MaterialTheme.colorScheme.secondary
@@ -168,44 +190,53 @@ fun PildarApp(
             modifier = Modifier
                 .fillMaxSize()
                 .background(baseBg)
-                .drawWithCache {
-                    // Cache ambient lighting radial gradient shaders so they aren't recreated on every draw frame
-                    val topCenter = Offset(size.width * 0.85f, size.height * 0.08f)
-                    val topRadius = size.width * 0.88f
-                    val topBrush = Brush.radialGradient(
-                        colors = listOf(glowPrimary.copy(alpha = if (isDark) 0.20f else 0.22f), Color.Transparent),
-                        center = topCenter,
-                        radius = topRadius
-                    )
-                    val sideCenter = Offset(size.width * 0.12f, size.height * 0.42f)
-                    val sideRadius = size.width * 0.78f
-                    val sideBrush = Brush.radialGradient(
-                        colors = listOf(glowSecondary.copy(alpha = if (isDark) 0.14f else 0.16f), Color.Transparent),
-                        center = sideCenter,
-                        radius = sideRadius
-                    )
-                    val bottomCenter = Offset(size.width * 0.78f, size.height * 0.88f)
-                    val bottomRadius = size.width * 0.72f
-                    val bottomBrush = Brush.radialGradient(
-                        colors = listOf(glowTertiary.copy(alpha = if (isDark) 0.13f else 0.16f), Color.Transparent),
-                        center = bottomCenter,
-                        radius = bottomRadius
-                    )
-                    val warmCenter = Offset(size.width * 0.5f, size.height * 0.55f)
-                    val warmRadius = size.width * 0.65f
-                    val warmBrush = Brush.radialGradient(
-                        colors = listOf(glowPrimary.copy(alpha = if (isDark) 0.06f else 0.10f), Color.Transparent),
-                        center = warmCenter,
-                        radius = warmRadius
-                    )
-                    onDrawBehind {
-                        drawCircle(brush = topBrush, radius = topRadius, center = topCenter)
-                        drawCircle(brush = sideBrush, radius = sideRadius, center = sideCenter)
-                        drawCircle(brush = bottomBrush, radius = bottomRadius, center = bottomCenter)
-                        drawCircle(brush = warmBrush, radius = warmRadius, center = warmCenter)
+                .then(
+                    if (isObsidian) {
+                        Modifier
+                    } else {
+                        Modifier.drawWithCache {
+                            // Cache ambient lighting radial gradient shaders so they aren't recreated on every draw frame
+                            val topCenter = Offset(size.width * 0.85f, size.height * 0.08f)
+                            val topRadius = size.width * 0.88f
+                            val topBrush = Brush.radialGradient(
+                                colors = listOf(glowPrimary.copy(alpha = if (isDark) 0.20f else 0.22f), Color.Transparent),
+                                center = topCenter,
+                                radius = topRadius
+                            )
+                            val sideCenter = Offset(size.width * 0.12f, size.height * 0.42f)
+                            val sideRadius = size.width * 0.78f
+                            val sideBrush = Brush.radialGradient(
+                                colors = listOf(glowSecondary.copy(alpha = if (isDark) 0.14f else 0.16f), Color.Transparent),
+                                center = sideCenter,
+                                radius = sideRadius
+                            )
+                            val bottomCenter = Offset(size.width * 0.78f, size.height * 0.88f)
+                            val bottomRadius = size.width * 0.72f
+                            val bottomBrush = Brush.radialGradient(
+                                colors = listOf(glowTertiary.copy(alpha = if (isDark) 0.13f else 0.16f), Color.Transparent),
+                                center = bottomCenter,
+                                radius = bottomRadius
+                            )
+                            val warmCenter = Offset(size.width * 0.5f, size.height * 0.55f)
+                            val warmRadius = size.width * 0.65f
+                            val warmBrush = Brush.radialGradient(
+                                colors = listOf(glowPrimary.copy(alpha = if (isDark) 0.06f else 0.10f), Color.Transparent),
+                                center = warmCenter,
+                                radius = warmRadius
+                            )
+                            onDrawBehind {
+                                drawCircle(brush = topBrush, radius = topRadius, center = topCenter)
+                                drawCircle(brush = sideBrush, radius = sideRadius, center = sideCenter)
+                                drawCircle(brush = bottomBrush, radius = bottomRadius, center = bottomCenter)
+                                drawCircle(brush = warmBrush, radius = warmRadius, center = warmCenter)
+                            }
+                        }
                     }
-                }
+                )
         ) {
+            if (isObsidian) {
+                FlowingSilkBackground(modifier = Modifier.fillMaxSize())
+            }
             val useNavRail = maxWidth >= 680.dp
 
             Scaffold(
@@ -289,6 +320,8 @@ fun PildarApp(
                                 onOpenAnalytics = { navigateToTab(PildarTab.ANALYTICS.route) },
                                 onOpenStudyHub = { navController.navigate(ROUTE_STUDY_HUB) },
                                 onOpenJalaliCalendar = { navController.navigate(ROUTE_JALALI_CALENDAR) },
+                                onOpenJournal = { navController.navigate(ROUTE_JOURNAL) },
+                                onSetUserDisplayName = { viewModel.setUserDisplayName(it) },
                                 onTransactionClick = { tx ->
                                     editingTransaction = tx
                                     sheetInitialAmount = null
@@ -392,7 +425,8 @@ fun PildarApp(
                                 onInstallDownloadedApk = { info, file -> viewModel.installDownloadedApk(info, file) },
                                 onOpenUpdateReleasePage = { viewModel.openUpdateReleasePage(it) },
                                 onSaveUpdateGithubRepo = { viewModel.setUpdateGithubRepo(it) },
-                                onLoadReleaseHistory = { viewModel.loadReleaseHistory() }
+                                onLoadReleaseHistory = { viewModel.loadReleaseHistory() },
+                                onSetUserDisplayName = { viewModel.setUserDisplayName(it) }
                             )
                         }
 
@@ -469,6 +503,26 @@ fun PildarApp(
                                 },
                                 onOpenTasks = { navController.navigate(ROUTE_TASKS) },
                                 onOpenStudyHub = { navController.navigate(ROUTE_STUDY_HUB) }
+                            )
+                        }
+
+                        composable(ROUTE_JOURNAL) {
+                            JournalScreen(
+                                state = state,
+                                onBack = { navController.popBackStack() },
+                                onSaveEntry = { id, title, content, moodKey, colorTag, createdAtMillis, voicePath, voiceDuration ->
+                                    viewModel.saveJournalEntry(
+                                        existingId = id,
+                                        title = title,
+                                        content = content,
+                                        moodKey = moodKey,
+                                        colorTag = colorTag,
+                                        createdAtMillis = createdAtMillis,
+                                        voiceFilePath = voicePath,
+                                        voiceDurationSeconds = voiceDuration
+                                    )
+                                },
+                                onDeleteEntry = { viewModel.deleteJournalEntry(it) }
                             )
                         }
 
@@ -549,7 +603,135 @@ private fun HediFloatingBottomBar(
     hasUpdateAvailable: Boolean = false,
     onSelectTab: (PildarTab) -> Unit
 ) {
-    val isDark = LocalPildarColors.current.isDark
+    val pildarColors = LocalPildarColors.current
+    val isDark = pildarColors.isDark
+    val isObsidian = pildarColors.isObsidianGlass
+
+    if (isObsidian) {
+        // Exact Obsidian Floating Glass Dock (32dp radius, 16dp horizontal / 10dp bottom margin)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 16.dp, vertical = 10.dp)
+        ) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(32.dp),
+                color = Color.Transparent,
+                border = BorderStroke(1.dp, obsidianBevelledRimBrush(ObsidianIceBlue)),
+                shadowElevation = 0.dp
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(ObsidianDockBg)
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(
+                                    ObsidianDockSheenTop,
+                                    ObsidianDockSheenMid,
+                                    ObsidianDockSheenBottom
+                                )
+                            )
+                        )
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 6.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        PildarTab.entries.forEachIndexed { index, tab ->
+                            val selected = currentRoute == tab.route
+                            val pillBrush = if (selected) {
+                                Brush.verticalGradient(
+                                    colors = listOf(
+                                        ObsidianActivePillTop,
+                                        ObsidianActivePillMid,
+                                        ObsidianActivePillBottom
+                                    )
+                                )
+                            } else {
+                                Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent))
+                            }
+                            val pillBorder = if (selected) {
+                                BorderStroke(
+                                    width = 1.dp,
+                                    brush = Brush.verticalGradient(
+                                        colors = listOf(
+                                            ObsidianActiveRimTop,
+                                            ObsidianActiveRimMid,
+                                            ObsidianActiveRimBottom
+                                        )
+                                    )
+                                )
+                            } else null
+                            val tint = if (selected) ObsidianFrostedSilver else ObsidianSlate
+
+                            Surface(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(24.dp))
+                                    .clickable { onSelectTab(tab) }
+                                    .testTag(tab.testTag),
+                                shape = RoundedCornerShape(24.dp),
+                                color = Color.Transparent,
+                                border = pillBorder
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .background(pillBrush)
+                                        .padding(vertical = 8.dp, horizontal = 1.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center
+                                ) {
+                                    Box {
+                                        Icon(
+                                            imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                                            contentDescription = tab.labelFa,
+                                            tint = tint,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                        if (tab == PildarTab.SETTINGS && hasUpdateAvailable) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(7.dp)
+                                                    .align(Alignment.TopEnd)
+                                                    .clip(RoundedCornerShape(999.dp))
+                                                    .background(ObsidianIceBlue)
+                                            )
+                                        }
+                                    }
+                                    Spacer(modifier = Modifier.height(3.dp))
+                                    Text(
+                                        text = tab.labelFa,
+                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                        color = tint,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+
+                            if (index < PildarTab.entries.lastIndex) {
+                                Box(
+                                    modifier = Modifier
+                                        .width(1.dp)
+                                        .height(22.dp)
+                                        .background(ObsidianDockDivider)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return
+    }
+
     val barBrush = if (isDark) {
         Brush.verticalGradient(
             colors = listOf(Color(0xF5261B15), Color(0xF519120E))

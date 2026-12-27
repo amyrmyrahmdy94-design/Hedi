@@ -690,12 +690,21 @@ fun HediSectionHeader(
         }
 
         if (actionLabel != null && onActionClick != null) {
+            val isObsidian = com.example.ui.theme.LocalPildarColors.current.isObsidianGlass
+            val pillShape = RoundedCornerShape(if (isObsidian) 18.dp else 999.dp)
+            val pillBg = if (isObsidian) com.example.ui.theme.ObsidianSeeAllBg else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+            val pillBorder = if (isObsidian) {
+                BorderStroke(1.dp, obsidianBevelledRimBrush(MaterialTheme.colorScheme.primary))
+            } else {
+                BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f))
+            }
+            val pillTextColor = if (isObsidian) com.example.ui.theme.ObsidianFrostedSilver else MaterialTheme.colorScheme.primary
             Surface(
-                shape = RoundedCornerShape(999.dp),
-                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
+                shape = pillShape,
+                color = pillBg,
+                border = pillBorder,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(999.dp))
+                    .clip(pillShape)
                     .clickable(onClick = onActionClick)
             ) {
                 Row(
@@ -705,14 +714,14 @@ fun HediSectionHeader(
                     Text(
                         text = actionLabel,
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
+                        color = pillTextColor,
                         fontWeight = FontWeight.SemiBold
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
+                        tint = if (isObsidian) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(14.dp)
                     )
                 }

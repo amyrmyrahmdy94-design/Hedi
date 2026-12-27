@@ -22,6 +22,7 @@ import com.example.core.TaskReminderScheduler
 import java.io.File
 import com.example.data.local.BudgetEntity
 import com.example.data.local.FinancialGoalEntity
+import com.example.data.local.JournalEntryEntity
 import com.example.data.local.PildarDatabase
 import com.example.data.local.PreferencesRepository
 import com.example.data.local.RecurringTransactionEntity
@@ -60,6 +61,7 @@ data class PildarUiState(
     val products: List<TrackedProductEntity> = emptyList(),
     val tasks: List<TaskWithSubtasks> = emptyList(),
     val studyClasses: List<StudyClassEntity> = emptyList(),
+    val journalEntries: List<JournalEntryEntity> = emptyList(),
     val overallSummary: BalanceSummary = BalanceSummary(0L, 0L, 0L, 0L),
     val dailySummary: BalanceSummary = BalanceSummary(0L, 0L, 0L, 0L),
     val weeklySummary: BalanceSummary = BalanceSummary(0L, 0L, 0L, 0L),
@@ -209,6 +211,9 @@ class PildarViewModel(application: Application) : AndroidViewModel(application) 
                 isLoadingReleaseHistory = loading,
                 releaseHistoryError = error
             )
+        }
+        .combine(repository.journalEntriesFlow) { baseState, entries ->
+            baseState.copy(journalEntries = entries)
         }.stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000L),
@@ -968,9 +973,64 @@ class PildarViewModel(application: Application) : AndroidViewModel(application) 
     fun setRecurringRemindersEnabled(enabled: Boolean) = viewModelScope.launch { repository.setRecurringRemindersEnabled(enabled) }
     fun setPriceAlertsEnabled(enabled: Boolean) = viewModelScope.launch { repository.setPriceAlertsEnabled(enabled) }
     fun setSelectedCity(city: String) = viewModelScope.launch { repository.setSelectedCity(city) }
+    fun setUserDisplayName(name: String) = viewModelScope.launch {
+        repository.setUserDisplayName(name)
+        statusSnackbarFlow.value = if (name.isBlank()) "نام نمایشی پاک شد" else "سلام ${name.trim()}! خوش آمدی"
+    }
     fun setAuthorizedPriceProviderUrl(url: String) = viewModelScope.launch {
         repository.setAuthorizedPriceProviderUrl(url)
         statusSnackbarFlow.value = "تنظیمات سرویس‌دهنده قیمت ذخیره شد"
+    }
+
+    // --- Daily Journal & Optional Voice Notes ---
+
+    fun saveJournalEntry(
+        existingId: Long = 0L,
+        title: String,
+        content: String,
+        moodKey: String,
+        colorTag: String,
+        createdAtMillis: Long,
+        voiceFilePath: String?,
+        voiceDurationSeconds: Int
+    ) {
+        val cleanTitle = title.trim()
+        val cleanContent = content.trim()
+        if (cleanTitle.isEmpty() && cleanContent.isEmpty() && voiceFilePath.isNullOrBlank()) return
+        viewModelScope.launch(Dispatchers.IO) {
+            val entity = JournalEntryEntity(
+                id = existingId,
+                title = cleanTitle.ifEmpty { "یادداشت روزانه" },
+                content = cleanContent,
+                moodKey = moodKey,
+                createdAtMillis = createdAtMillis,
+                voiceFilePath = voiceFilePath,
+                voiceDurationSeconds = voiceDurationSeconds.coerceAtLeast(0),
+                colorTag = colorTag
+            )
+            if (existingId > 0L) {
+                repository.updateJournalEntry(entity)
+                statusSnackbarFlow.value = "خاطره با موفقیت ویرایش شد"
+            } else {
+                repository.addJournalEntry(entity)
+                statusSnackbarFlow.value = "خاطره جدید در دفتر ثبت شد"
+            }
+        }
+    }
+
+    fun deleteJournalEntry(entry: JournalEntryEntity) {
+        viewModelScope.launch(Dispatchers.IO) {
+            entry.voiceFilePath?.let { path ->
+                runCatching {
+                    val file = File(path)
+                    if (file.exists() && file.parentFile?.name == "voice_notes") {
+                        file.delete()
+                    }
+                }
+            }
+            repository.deleteJournalEntry(entry)
+            statusSnackbarFlow.value = "خاطره حذف شد"
+        }
     }
 
     fun setCashOnHandToman(desiredCashToman: Long) = viewModelScope.launch {

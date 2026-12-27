@@ -1,9 +1,11 @@
 package com.example.ui.screens
 
 import android.Manifest
+import android.content.Intent
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.FileProvider
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -36,9 +38,11 @@ import androidx.compose.material.icons.rounded.Mood
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.OpenInBrowser
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PrivacyTip
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Restore
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.AlertDialog
@@ -118,6 +122,7 @@ fun SettingsScreen(
     onOpenUpdateReleasePage: (String) -> Unit = {},
     onSaveUpdateGithubRepo: (String) -> Unit = {},
     onLoadReleaseHistory: () -> Unit = {},
+    onSetUserDisplayName: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -128,6 +133,10 @@ fun SettingsScreen(
     var showAboutDialog by remember { mutableStateOf(false) }
     var showRepoConfigDialog by remember { mutableStateOf(false) }
     var showReleasesDialog by remember { mutableStateOf(false) }
+    var pendingUpdateInfo by remember { mutableStateOf<AppUpdateInfo?>(null) }
+    var displayNameInput by remember(settings.userDisplayName) {
+        mutableStateOf(settings.userDisplayName)
+    }
     var providerUrlInput by remember(settings.authorizedPriceProviderUrl) {
         mutableStateOf(settings.authorizedPriceProviderUrl)
     }
@@ -135,6 +144,37 @@ fun SettingsScreen(
         mutableStateOf(settings.updateGithubRepo.ifBlank { BuildConfig.UPDATE_GITHUB_REPO })
     }
     var localFeedback by remember { mutableStateOf<String?>(null) }
+
+    fun shareBackupFile() {
+        scope.launch {
+            runCatching {
+                val json = onCreateBackupJson()
+                val file = withContext(Dispatchers.IO) {
+                    val dir = File(context.cacheDir, "backups").apply { if (!exists()) mkdirs() }
+                    val stamp = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+                        .format(java.util.Date())
+                    File(dir, "HediBank-backup-$stamp.json").apply {
+                        writeText(json, Charsets.UTF_8)
+                    }
+                }
+                val uri = FileProvider.getUriForFile(
+                    context,
+                    "${context.packageName}.fileprovider",
+                    file
+                )
+                val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                    type = "application/json"
+                    putExtra(Intent.EXTRA_STREAM, uri)
+                    putExtra(Intent.EXTRA_SUBJECT, "پشتیبان Hedi Bank")
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                context.startActivity(Intent.createChooser(shareIntent, "اشتراک‌گذاری فایل پشتیبان"))
+                localFeedback = "فایل پشتیبان برای اشتراک‌گذاری آماده شد"
+            }.onFailure {
+                localFeedback = "خطا در آماده‌سازی فایل پشتیبان"
+            }
+        }
+    }
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -228,6 +268,42 @@ fun SettingsScreen(
                     color = MaterialTheme.colorScheme.secondary,
                     fontWeight = FontWeight.SemiBold
                 )
+            }
+        }
+
+        // Personal Display Name for Home Greeting
+        item {
+            SettingsSectionCard(title = "نام نمایشی در صفحه خانه", icon = Icons.Rounded.Person) {
+                Text(
+                    text = "نامی که دوست داری در پیام خوش‌آمد بالای صفحه خانه دیده شود:",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedTextField(
+                        value = displayNameInput,
+                        onValueChange = { displayNameInput = it },
+                        placeholder = { Text("مثلاً: هدیه یا عزیزِ دل") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("display_name_input")
+                    )
+                    Button(
+                        onClick = {
+                            onSetUserDisplayName(displayNameInput.trim())
+                            localFeedback = "نام نمایشی ذخیره شد"
+                        },
+                        modifier = Modifier.testTag("save_display_name_button")
+                    ) {
+                        Text("ذخیره")
+                    }
+                }
             }
         }
 
@@ -504,6 +580,16 @@ fun SettingsScreen(
                     }
                 }
                 OutlinedButton(
+                    onClick = { shareBackupFile() },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("share_backup_json_button")
+                ) {
+                    Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("اشتراک‌گذاری امن فایل پشتیبان (JSON)")
+                }
+                OutlinedButton(
                     onClick = { exportCsvLauncher.launch("pildar_report.csv") },
                     modifier = Modifier
                         .fillMaxWidth()
@@ -610,7 +696,7 @@ fun SettingsScreen(
                             )
                         }
                         Button(
-                            onClick = { onDownloadAndInstallUpdate(uState.info) },
+                            onClick = { pendingUpdateInfo = uState.info },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("download_install_update_button")
@@ -922,7 +1008,7 @@ fun SettingsScreen(
                                             TextButton(
                                                 onClick = {
                                                     showReleasesDialog = false
-                                                    onDownloadAndInstallUpdate(rel)
+                                                    pendingUpdateInfo = rel
                                                 }
                                             ) {
                                                 Text("دانلود و نصب", style = MaterialTheme.typography.labelSmall)
@@ -945,6 +1031,40 @@ fun SettingsScreen(
             },
             dismissButton = {
                 Button(onClick = { showReleasesDialog = false }) { Text("بستن") }
+            }
+        )
+    }
+
+    pendingUpdateInfo?.let { targetUpdate ->
+        AlertDialog(
+            onDismissRequest = { pendingUpdateInfo = null },
+            title = { Text("پشتیبان‌گیری قبل از آپدیت") },
+            text = {
+                Text("برای اینکه هیچ‌وقت اطلاعاتت هنگام آپدیت به نسخه ${targetUpdate.versionName} از بین نرود، پیشنهاد می‌کنیم قبل از ادامه یک نسخه پشتیبان ذخیره یا برای خودت ارسال کنی.")
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        pendingUpdateInfo = null
+                        onDownloadAndInstallUpdate(targetUpdate)
+                    },
+                    modifier = Modifier.testTag("proceed_update_after_backup_prompt")
+                ) {
+                    Text("ادامه آپدیت")
+                }
+            },
+            dismissButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(
+                        onClick = { shareBackupFile() },
+                        modifier = Modifier.testTag("backup_share_before_update_button")
+                    ) {
+                        Text("پشتیبان و ارسال")
+                    }
+                    TextButton(onClick = { pendingUpdateInfo = null }) {
+                        Text("انصراف")
+                    }
+                }
             }
         )
     }
